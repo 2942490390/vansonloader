@@ -1,0 +1,37 @@
+name: Build VansonLoader packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Theos and iOS SDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git curl unzip dpkg-dev build-essential
+          git clone --depth 1 https://github.com/theos/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          curl -fL -o /tmp/sdks.zip https://github.com/theos/sdks/archive/refs/heads/master.zip
+          unzip -q /tmp/sdks.zip -d /tmp
+          mkdir -p "$HOME/theos/sdks"
+          cp -R /tmp/sdks-master/. "$HOME/theos/sdks/"
+
+      - name: Build deb and dylib
+        run: bash scripts/release.sh
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vansonloader-release
+          path: |
+            release/v*/**/*.deb
+            release/v*/**/*.dylib
+          if-no-files-found: error

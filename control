@@ -1,0 +1,9 @@
+Package: com.vanson.loader
+Name: VansonLoader
+Version: 3.5
+Architecture: iphoneos-arm
+Description: Vanson U Know?
+Maintainer: Vanson
+Author: Vanson
+Section: Tweaks
+Depends: mobilesubstrate (>= 0.9.5000)
