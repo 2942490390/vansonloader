@@ -433,7 +433,7 @@ void showToast(NSString *msg);
   vc.resultIndex = -1;
   vc.delegate = delegate;
   vc.modalPresentationStyle = UIModalPresentationFormSheet;
-  if (@available(iOS 15.0, *)) {
+  if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 15.0f) {
     if (vc.sheetPresentationController) {
       vc.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
       vc.sheetPresentationController.prefersGrabberVisible = YES;
@@ -448,7 +448,7 @@ void showToast(NSString *msg);
   vc.resultIndex = index;
   vc.delegate = delegate;
   vc.modalPresentationStyle = UIModalPresentationFormSheet;
-  if (@available(iOS 15.0, *)) {
+  if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 15.0f) {
     if (vc.sheetPresentationController) {
       vc.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
       vc.sheetPresentationController.prefersGrabberVisible = YES;
