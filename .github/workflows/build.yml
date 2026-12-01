@@ -18,6 +18,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git curl unzip dpkg-dev build-essential
           git clone --depth 1 https://github.com/theos/theos.git "$HOME/theos"
+          git -C "$HOME/theos" submodule update --init --recursive
+          echo "$HOME/theos/bin" >> "$GITHUB_PATH"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
           curl -fL -o /tmp/sdks.zip https://github.com/theos/sdks/archive/refs/heads/master.zip
           unzip -q /tmp/sdks.zip -d /tmp
