@@ -16,9 +16,12 @@ jobs:
       - name: Install Theos and iOS SDK
         run: |
           sudo apt-get update
-          sudo apt-get install -y git curl unzip dpkg-dev build-essential
+          sudo apt-get install -y git curl unzip dpkg-dev build-essential fakeroot libtinfo6 rsync
           git clone --depth 1 https://github.com/theos/theos.git "$HOME/theos"
           git -C "$HOME/theos" submodule update --init --recursive
+          mkdir -p "$HOME/theos/toolchain"
+          curl -fsSL https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz | tar -xJ -C "$HOME/theos/toolchain/"
+          test -x "$HOME/theos/toolchain/linux/iphone/bin/clang"
           echo "$HOME/theos/bin" >> "$GITHUB_PATH"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
           curl -fL -o /tmp/sdks.zip https://github.com/theos/sdks/archive/refs/heads/master.zip
