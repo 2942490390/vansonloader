@@ -410,17 +410,56 @@ void showToast(NSString *msg);
 }
 
 - (void)onModeChanged {
+  NSInteger mode = self.modeSegment.selectedSegmentIndex;
+
+  // 先记录切换前的模式：第 3 段只在这个模式是「滑块/开关」时才存在
+  NSInteger oldMode = self.item.uiMode;
+  if (self.resultIndex >= 0) {
+    uint64_t a = [self.item.runtimeResults[self.resultIndex][@"addr"] unsignedLongLongValue];
+    oldMode = [self.item.resultConfig[@(a)][@"mode"] integerValue];
+  }
+
   if (self.resultIndex >= 0) {
     uint64_t addr = [self.item.runtimeResults[self.resultIndex][@"addr"] unsignedLongLongValue];
     NSMutableDictionary *cfg = [self.item.resultConfig[@(addr)] mutableCopy] ?: [NSMutableDictionary dictionary];
-    cfg[@"mode"] = @(self.modeSegment.selectedSegmentIndex);
+    cfg[@"mode"] = @(mode);
     self.item.resultConfig[@(addr)] = cfg;
   } else {
-    self.item.uiMode = (VMUIMode)self.modeSegment.selectedSegmentIndex;
+    self.item.uiMode = (VMUIMode)mode;
   }
-  [self.tableView reloadData];
-}
 
+  // 关键：这里绝对不能 [tableView reloadData]。
+  // UISegmentedControl 的选中块滑动 + 液态玻璃过渡是异步播放的动画（约 0.4~0.5s），
+  // 一旦整表刷新，含分段控件的 cell 会被拆掉重建，动画目标消失 → 看起来没动画。
+  // 数据类型那栏没有绑定 valueChanged、不刷新表格，所以一直正常。
+  //
+  // 也不能无条件 reloadSections:2：卡片模式下表格只有 2 段（0 基本信息 / 1 UI 模式），
+  // 直接 reload 第 3 段会抛 "attempt to delete section 2, but there are only 2 sections"。
+  // 因此按「切换前的段数 → 切换后的段数」做增量更新，第 1 段（含分段控件）始终不动。
+  if (self.resultIndex >= 0 || self.item.type == VModTypePointer) {
+    BOOL hadConfig = (oldMode == VMUIModeSlider || oldMode == VMUIModeSwitch);
+    BOOL hasConfig = (mode == VMUIModeSlider || mode == VMUIModeSwitch);
+    if (hadConfig != hasConfig) {
+      [UIView performWithoutAnimation:^{
+        [self.tableView beginUpdates];
+        if (hasConfig) {
+          [self.tableView insertSections:[NSIndexSet indexSetWithIndex:2]
+                        withRowAnimation:UITableViewRowAnimationFade];
+        } else {
+          [self.tableView deleteSections:[NSIndexSet indexSetWithIndex:2]
+                        withRowAnimation:UITableViewRowAnimationFade];
+        }
+        [self.tableView endUpdates];
+      }];
+    } else if (hadConfig && hasConfig) {
+      // 滑块配置 ↔ 开关配置：段数不变，只换表头与两行内容
+      [UIView performWithoutAnimation:^{
+        [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:2]
+                      withRowAnimation:UITableViewRowAnimationNone];
+      }];
+    }
+  }
+}
 @end
 
 #pragma mark - VLItemEditor
@@ -433,7 +472,7 @@ void showToast(NSString *msg);
   vc.resultIndex = -1;
   vc.delegate = delegate;
   vc.modalPresentationStyle = UIModalPresentationFormSheet;
-  if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 15.0f) {
+  if (@available(iOS 15.0, *)) {
     if (vc.sheetPresentationController) {
       vc.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
       vc.sheetPresentationController.prefersGrabberVisible = YES;
@@ -448,7 +487,7 @@ void showToast(NSString *msg);
   vc.resultIndex = index;
   vc.delegate = delegate;
   vc.modalPresentationStyle = UIModalPresentationFormSheet;
-  if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 15.0f) {
+  if (@available(iOS 15.0, *)) {
     if (vc.sheetPresentationController) {
       vc.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
       vc.sheetPresentationController.prefersGrabberVisible = YES;

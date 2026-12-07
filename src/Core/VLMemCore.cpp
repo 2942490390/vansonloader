@@ -119,6 +119,8 @@ MemCore::MemCore()
     , _resultLimit(0)
     , _floatTolerance(0.001)
     , _groupSearchRange(0x100)
+    , _searchStart(0x100000000ULL)
+    , _searchEnd(0x200000000ULL)
     , _groupAnchorMode(false)
     , _resultCount(0) {
 }
@@ -592,6 +594,9 @@ std::vector<ScanResult> MemCore::scan(MemDataType type, const std::string& value
     FILE* outFile = fopen(_storagePath.c_str(), "wb");
     if (!outFile) return emptyRes;
     
+    // 未显式指定范围时使用「内存搜索设置」里的搜索起止地址
+    if (start == 0) start = _searchStart;
+    if (end == 0) end = _searchEnd;
     uint64_t endAddress = end;
     if (endAddress == 0) {
         endAddress = 0x900000000ULL;
@@ -1199,6 +1204,19 @@ std::vector<ScanResult> MemCore::scanNearby(MemDataType type, const std::string&
     std::unordered_set<uint64_t> seenAddresses;
     
     auto scanRange = [&](uint64_t start, uint64_t len) {
+        // 限制到设置里的搜索起止地址
+        uint64_t rangeEnd = start + len;
+        if (rangeEnd <= _searchStart || start >= _searchEnd) return true;
+        if (start < _searchStart) {
+            uint64_t cut = _searchStart - start;
+            if (cut >= len) return true;
+            start = _searchStart;
+            len -= cut;
+        }
+        if (start + len > _searchEnd) {
+            if (start >= _searchEnd) return true;
+            len = _searchEnd - start;
+        }
         if (len > 65536) len = 65536;
         if (len < dataSize) return true;
         std::vector<uint8_t> buf(len);

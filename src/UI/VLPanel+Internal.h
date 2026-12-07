@@ -37,8 +37,14 @@ extern NSMutableArray<VModItem *> *g_rvaItems;
 extern NSMutableArray<VModItem *> *g_sigItems;
 extern NSMutableArray<VScriptItem *> *g_scriptItems;
 
+#ifdef __cplusplus
+extern "C" {
+#endif
 UIWindow *GetSafeWindow(void);
 void showToast(NSString *msg);
+#ifdef __cplusplus
+}
+#endif
 
 extern BOOL g_touchPassthroughMode;
 extern BOOL g_clickerRunning;
@@ -177,6 +183,8 @@ static inline UIColor *VLStrokeColor(void) {
 @property (nonatomic, strong) UIScrollView *toolsScroll;
 @property (nonatomic, strong) UITextField *groupRangeField;
 @property (nonatomic, strong) UITextField *floatToleranceField;
+@property (nonatomic, strong) UITextField *searchStartField;
+@property (nonatomic, strong) UITextField *searchEndField;
 @property (nonatomic, strong) UISegmentedControl *groupModeSeg;
 @property (nonatomic, strong) UISegmentedControl *fuzzyRepeatSeg;
 
@@ -217,6 +225,16 @@ static inline UIColor *VLStrokeColor(void) {
 @property (nonatomic, assign) size_t browserTypeSize;
 @property (nonatomic, strong) NSTimer *browserLockTimer;
 @property (nonatomic, strong) NSTimer *browserRefreshTimer;
+
+// ═══ Toolbox 指针链 ═══
+@property (nonatomic, strong) UILongPressGestureRecognizer *ptrLongPress;
+@property (nonatomic, strong) UIView *ptrHudView;
+@property (nonatomic, strong) UILabel *ptrHudLabel;
+@property (nonatomic, strong) UIActivityIndicatorView *ptrHudSpinner;
+@property (nonatomic, assign) BOOL ptrSearching;
+@property (nonatomic, assign) void *ptrScanner;
+@property (nonatomic, assign) NSUInteger ptrSearchGen;      // 搜索轮次，用于丢弃过期结果
+@property (nonatomic, assign) BOOL ptrCancelRequested;      // 用户已点取消
 
 // 定时器
 @property (nonatomic, strong) NSTimer *lockTimer;
@@ -316,4 +334,15 @@ static inline UIColor *VLStrokeColor(void) {
 - (UITableViewCell *)watchInspectCellForRow:(NSInteger)row;
 - (void)showScriptActions:(VScriptItem *)script atIndex:(NSUInteger)idx;
 - (void)showTbMemItemActions:(VLPanelMemItem *)item atIndex:(NSUInteger)idx;
+@end
+
+#pragma mark - PtrChain Category
+
+@interface VPanelImpl (PtrChain)
+- (void)setupPtrChainSupport;
+- (void)handlePtrLongPress:(UILongPressGestureRecognizer *)gesture;
+- (void)handleBrowserAddrLongPress:(UILongPressGestureRecognizer *)gesture;
+- (void)presentPtrActionSheetForAddress:(uint64_t)addr item:(id)item valueText:(id)valueText;
+- (void)startPtrChainSearchFrom:(uint64_t)addr options:(id)options;
+- (void)cancelPtrChainSearch;
 @end

@@ -151,6 +151,9 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
 
     [self rebuildTbBottomButtons];
     [self updateSubTabHighlight];
+
+    // 指针页长按菜单
+    [self setupPtrChainSupport];
 }
 
 - (void)rebuildTbBottomButtons {
@@ -1046,11 +1049,17 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
 
 - (void)handleBrowserLongPress:(UILongPressGestureRecognizer *)gesture {
     if (gesture.state != UIGestureRecognizerStateBegan) return;
-    NSIndexPath *indexPath = [self.browserTable indexPathForRowAtPoint:[gesture locationInView:self.browserTable]];
-    if (!indexPath) return;
 
-    [self enterBrowserMultiSelectMode];
-    [self toggleBrowserSelectionAtIndexPath:indexPath];
+    // 多选模式下保持原有的框选行为
+    if (self.browserMultiSelectMode) {
+        NSIndexPath *indexPath = [self.browserTable indexPathForRowAtPoint:[gesture locationInView:self.browserTable]];
+        if (!indexPath) return;
+        [self toggleBrowserSelectionAtIndexPath:indexPath];
+        return;
+    }
+
+    // 普通模式：长按地址弹出操作面板
+    [self handleBrowserAddrLongPress:gesture];
 }
 
 - (void)enterBrowserMultiSelectMode {

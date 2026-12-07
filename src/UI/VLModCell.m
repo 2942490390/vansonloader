@@ -46,7 +46,7 @@ static NSString *const kDefaultSwitchOff = @"0";
   _cardView = [[UIView alloc] init];
   _cardView.backgroundColor =
       [[UIColor cyanColor] colorWithAlphaComponent:0.03];
-  _cardView.layer.cornerRadius = 12;
+  _cardView.layer.cornerRadius = 10;
   _cardView.layer.borderWidth = 1;
   _cardView.layer.borderColor =
       [[UIColor cyanColor] colorWithAlphaComponent:0.2].CGColor;
@@ -57,7 +57,7 @@ static NSString *const kDefaultSwitchOff = @"0";
   _enableBtn = [UIButton buttonWithType:UIButtonTypeCustom];
   [_enableBtn setTitle:@"☑" forState:UIControlStateNormal];
   [_enableBtn setTitleColor:[UIColor cyanColor] forState:UIControlStateNormal];
-  _enableBtn.titleLabel.font = [UIFont systemFontOfSize:18];
+  _enableBtn.titleLabel.font = [UIFont systemFontOfSize:15];
   _enableBtn.translatesAutoresizingMaskIntoConstraints = NO;
   _enableBtn.hidden = YES;
   [_enableBtn setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
@@ -69,26 +69,26 @@ static NSString *const kDefaultSwitchOff = @"0";
 
   _noteLabel = [[UILabel alloc] init];
   _noteLabel.textColor = [UIColor cyanColor];
-  _noteLabel.font = [UIFont boldSystemFontOfSize:12];
+  _noteLabel.font = [UIFont boldSystemFontOfSize:11];
   _noteLabel.translatesAutoresizingMaskIntoConstraints = NO;
   [_cardView addSubview:_noteLabel];
 
   _authorLabel = [[UILabel alloc] init];
   _authorLabel.textColor = [[UIColor cyanColor] colorWithAlphaComponent:0.5];
-  _authorLabel.font = [UIFont systemFontOfSize:9];
+  _authorLabel.font = [UIFont systemFontOfSize:8];
   _authorLabel.translatesAutoresizingMaskIntoConstraints = NO;
   [_cardView addSubview:_authorLabel];
 
   _valueBtn = [UIButton buttonWithType:UIButtonTypeSystem];
   [_valueBtn setTitleColor:[UIColor cyanColor] forState:UIControlStateNormal];
-  _valueBtn.titleLabel.font = [UIFont fontWithName:@"Menlo-Bold" size:13];
+  _valueBtn.titleLabel.font = [UIFont fontWithName:@"Menlo-Bold" size:11.5];
   _valueBtn.layer.cornerRadius = 4;
   _valueBtn.layer.borderWidth = 1;
   _valueBtn.layer.borderColor =
       [[UIColor cyanColor] colorWithAlphaComponent:0.3].CGColor;
   _valueBtn.backgroundColor =
       [[UIColor cyanColor] colorWithAlphaComponent:0.08];
-  _valueBtn.contentEdgeInsets = UIEdgeInsetsMake(4, 12, 4, 12);
+  _valueBtn.contentEdgeInsets = UIEdgeInsetsMake(3, 8, 3, 8);
   _valueBtn.translatesAutoresizingMaskIntoConstraints = NO;
   [_valueBtn addTarget:self
                 action:@selector(onValueTap)
@@ -113,6 +113,8 @@ static NSString *const kDefaultSwitchOff = @"0";
 
   _toggleSwitch = [[UISwitch alloc] init];
   _toggleSwitch.onTintColor = [UIColor cyanColor];
+  // 原生开关 51x31 在紧凑列表里过于抢眼，整体缩到 0.80
+  _toggleSwitch.transform = CGAffineTransformMakeScale(0.80, 0.80);
   _toggleSwitch.translatesAutoresizingMaskIntoConstraints = NO;
   _toggleSwitch.hidden = YES;
   [_toggleSwitch addTarget:self
@@ -123,7 +125,7 @@ static NSString *const kDefaultSwitchOff = @"0";
   _matchBtn = [UIButton buttonWithType:UIButtonTypeCustom];
   [_matchBtn setTitle:VL(@"Btn_Scan") forState:UIControlStateNormal];
   [_matchBtn setTitleColor:[UIColor cyanColor] forState:UIControlStateNormal];
-  _matchBtn.titleLabel.font = [UIFont boldSystemFontOfSize:10];
+  _matchBtn.titleLabel.font = [UIFont boldSystemFontOfSize:9];
   _matchBtn.layer.cornerRadius = 4;
   _matchBtn.layer.borderWidth = 1;
   _matchBtn.layer.borderColor = [UIColor cyanColor].CGColor;
@@ -138,7 +140,7 @@ static NSString *const kDefaultSwitchOff = @"0";
   _editBtn = [UIButton buttonWithType:UIButtonTypeCustom];
   [_editBtn setTitle:VL(@"Btn_Edit") forState:UIControlStateNormal];
   [_editBtn setTitleColor:[UIColor cyanColor] forState:UIControlStateNormal];
-  _editBtn.titleLabel.font = [UIFont boldSystemFontOfSize:10];
+  _editBtn.titleLabel.font = [UIFont boldSystemFontOfSize:9];
   _editBtn.layer.borderColor = [UIColor cyanColor].CGColor;
   _editBtn.layer.borderWidth = 0.8;
   _editBtn.layer.cornerRadius = 4;
@@ -172,16 +174,16 @@ static NSString *const kDefaultSwitchOff = @"0";
                                         constant:2],
     [_cardView.leadingAnchor
         constraintEqualToAnchor:self.contentView.leadingAnchor
-                       constant:12],
+                       constant:8],
     [_cardView.trailingAnchor
         constraintEqualToAnchor:self.contentView.trailingAnchor
-                       constant:-12],
+                       constant:-8],
     [_cardView.bottomAnchor
         constraintEqualToAnchor:self.contentView.bottomAnchor
                        constant:-2],
 
     [_noteLabel.topAnchor constraintEqualToAnchor:_cardView.topAnchor
-                                         constant:8],
+                                         constant:6],
     // noteLabel.leadingAnchor 在 configureWithItem 中根据是否有 checkbox 动态设置
 
     [_authorLabel.centerXAnchor
@@ -193,10 +195,10 @@ static NSString *const kDefaultSwitchOff = @"0";
     [_spinner.centerYAnchor constraintEqualToAnchor:_matchBtn.centerYAnchor],
     
     // enableBtn 基础约束（宽高）
-    [_enableBtn.widthAnchor constraintEqualToConstant:28],
-    [_enableBtn.heightAnchor constraintEqualToConstant:28],
+    [_enableBtn.widthAnchor constraintEqualToConstant:22],
+    [_enableBtn.heightAnchor constraintEqualToConstant:22],
   ]];
-  [_cardView.heightAnchor constraintGreaterThanOrEqualToConstant:44].active =
+  [_cardView.heightAnchor constraintGreaterThanOrEqualToConstant:38].active =
       YES;
 }
 
@@ -226,7 +228,7 @@ static NSString *const kDefaultSwitchOff = @"0";
   _valueBtn.layer.borderWidth = 1;
   _valueBtn.layer.borderColor = [[UIColor cyanColor] colorWithAlphaComponent:0.3].CGColor;
   _valueBtn.backgroundColor = [[UIColor cyanColor] colorWithAlphaComponent:0.08];
-  _valueBtn.contentEdgeInsets = UIEdgeInsetsMake(4, 12, 4, 12);
+  _valueBtn.contentEdgeInsets = UIEdgeInsetsMake(3, 8, 3, 8);
   
   // 移除动态添加的约束（保留基础约束和宽高约束）
   NSMutableArray *toRemove = [NSMutableArray array];
@@ -251,7 +253,7 @@ static NSString *const kDefaultSwitchOff = @"0";
   
   // 重新激活基础约束 - 只设置 top，leading 在 configureWithItem 中根据类型设置
   [NSLayoutConstraint activateConstraints:@[
-    [_noteLabel.topAnchor constraintEqualToAnchor:_cardView.topAnchor constant:8],
+    [_noteLabel.topAnchor constraintEqualToAnchor:_cardView.topAnchor constant:6],
   ]];
 }
 
@@ -259,6 +261,12 @@ static NSString *const kDefaultSwitchOff = @"0";
   _item = item;
   _currentValue = value;
   _noteLabel.text = item.note ?: VL(@"Cell_Unnamed");
+
+  // 所有指针条目标题统一 12pt，链条目形如 [模块+0x基址]+0x偏移+0x偏移，
+  // 只允许自动缩字，不再换字体/字号，避免同一列表里文字大小不一致
+  _noteLabel.font = [UIFont boldSystemFontOfSize:11];
+  _noteLabel.adjustsFontSizeToFitWidth = [item.note hasPrefix:@"["];
+  _noteLabel.minimumScaleFactor = 0.7;
 
   // 移除布局相关约束，但保留内部宽高及基本定位
   for (NSLayoutConstraint *c in _cardView.constraints) {
@@ -301,7 +309,7 @@ static NSString *const kDefaultSwitchOff = @"0";
     
     // 调整 noteLabel 位置，为 enableBtn 腾出空间
     [NSLayoutConstraint activateConstraints:@[
-      [_enableBtn.leadingAnchor constraintEqualToAnchor:_cardView.leadingAnchor constant:6],
+      [_enableBtn.leadingAnchor constraintEqualToAnchor:_cardView.leadingAnchor constant:4],
       [_enableBtn.centerYAnchor constraintEqualToAnchor:_noteLabel.centerYAnchor],
       [_noteLabel.leadingAnchor constraintEqualToAnchor:_enableBtn.trailingAnchor constant:0],
     ]];
@@ -312,7 +320,7 @@ static NSString *const kDefaultSwitchOff = @"0";
     _enableBtn.hidden = YES;
     _cardView.alpha = 1.0;
     [NSLayoutConstraint activateConstraints:@[
-      [_noteLabel.leadingAnchor constraintEqualToAnchor:_cardView.leadingAnchor constant:12],
+      [_noteLabel.leadingAnchor constraintEqualToAnchor:_cardView.leadingAnchor constant:8],
     ]];
   }
 
@@ -327,18 +335,18 @@ static NSString *const kDefaultSwitchOff = @"0";
       [_editBtn.centerYAnchor constraintEqualToAnchor:_noteLabel.centerYAnchor],
       [_editBtn.leadingAnchor constraintEqualToAnchor:_noteLabel.trailingAnchor
                                              constant:6],
-      [_editBtn.widthAnchor constraintEqualToConstant:32],
-      [_editBtn.heightAnchor constraintEqualToConstant:18],
+      [_editBtn.widthAnchor constraintEqualToConstant:28],
+      [_editBtn.heightAnchor constraintEqualToConstant:16],
       [_editBtn.trailingAnchor
           constraintLessThanOrEqualToAnchor:_cardView.trailingAnchor
-                                   constant:-70]
+                                   constant:-56]
     ]];
   } else {
     _editBtn.hidden = YES;
     // 非编辑器类型也限制 noteLabel 宽度，防止遮挡右侧视图
     [_noteLabel.trailingAnchor
         constraintLessThanOrEqualToAnchor:_cardView.trailingAnchor
-                                 constant:-70]
+                                 constant:-56]
         .active = YES;
   }
 
@@ -368,10 +376,10 @@ static NSString *const kDefaultSwitchOff = @"0";
           constraintEqualToAnchor:_cardView.centerYAnchor],
       [_toggleSwitch.trailingAnchor
           constraintEqualToAnchor:_cardView.trailingAnchor
-                         constant:-10],
+                         constant:-8],
       [_noteLabel.bottomAnchor
           constraintLessThanOrEqualToAnchor:_cardView.bottomAnchor
-                                   constant:-8],
+                                   constant:-6],
     ]];
   } else if (item.uiMode == VMUIModeSlider) {
     _valueBtn.hidden = NO;
@@ -388,16 +396,16 @@ static NSString *const kDefaultSwitchOff = @"0";
       [_valueBtn.centerYAnchor
           constraintEqualToAnchor:_noteLabel.centerYAnchor],
       [_valueBtn.trailingAnchor constraintEqualToAnchor:_cardView.trailingAnchor
-                                               constant:-10],
+                                               constant:-8],
       [_slider.topAnchor constraintEqualToAnchor:_noteLabel.bottomAnchor
-                                        constant:6],
+                                        constant:4],
       [_slider.leadingAnchor constraintEqualToAnchor:_cardView.leadingAnchor
                                             constant:12],
       [_slider.trailingAnchor constraintEqualToAnchor:_cardView.trailingAnchor
                                              constant:-10],
       [_slider.bottomAnchor constraintEqualToAnchor:_cardView.bottomAnchor
-                                           constant:-10],
-      [_slider.heightAnchor constraintEqualToConstant:24],
+                                           constant:-8],
+      [_slider.heightAnchor constraintEqualToConstant:20],
     ]];
   } else {
     _valueBtn.hidden = NO;
@@ -410,17 +418,17 @@ static NSString *const kDefaultSwitchOff = @"0";
     _toggleSwitch.on = item.isLocked;
     [NSLayoutConstraint activateConstraints:@[
       [_valueBtn.topAnchor constraintEqualToAnchor:_noteLabel.bottomAnchor
-                                          constant:4],
+                                          constant:3],
       [_valueBtn.leadingAnchor constraintEqualToAnchor:_cardView.leadingAnchor
                                               constant:12],
       [_valueBtn.bottomAnchor constraintEqualToAnchor:_cardView.bottomAnchor
-                                             constant:-8],
-      [_valueBtn.heightAnchor constraintEqualToConstant:22],
+                                             constant:-6],
+      [_valueBtn.heightAnchor constraintEqualToConstant:18],
       [_toggleSwitch.centerYAnchor
           constraintEqualToAnchor:_cardView.centerYAnchor],
       [_toggleSwitch.trailingAnchor
           constraintEqualToAnchor:_cardView.trailingAnchor
-                         constant:-10],
+                         constant:-8],
     ]];
   }
 
@@ -442,10 +450,10 @@ static NSString *const kDefaultSwitchOff = @"0";
         constraintEqualToAnchor:_cardView.centerYAnchor],
     [_toggleSwitch.trailingAnchor
         constraintEqualToAnchor:_cardView.trailingAnchor
-                       constant:-10],
+                       constant:-8],
     [_noteLabel.bottomAnchor
         constraintLessThanOrEqualToAnchor:_cardView.bottomAnchor
-                                 constant:-8],
+                                 constant:-6],
   ]];
 
   if (item.isPatched) {

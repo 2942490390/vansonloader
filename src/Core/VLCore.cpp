@@ -6,7 +6,6 @@
 #include <cstring>
 #include <cstdlib>
 #include <cstdio>
-#include <stdlib.h>
 
 #include <mach/mach.h>
 #include <mach-o/dyld.h>
@@ -38,18 +37,36 @@ uint64_t MemEngine::modBase(const char* name) {
         return (uint64_t)_dyld_get_image_header(0);
     }
     
+    // 第一轮只认完全一致的镜像名：iOS 17 之后同一个 App 往往同时存在
+    // "X" 与 "X.debug.dylib" 两个镜像，若用 strstr 命中错的那个，
+    // 指针链的基址偏移就会整体错位，解析出来只能是 (Err)/(Null)。
     for (uint32_t i = 0; i < cnt; i++) {
         const char* p = _dyld_get_image_name(i);
         if (!p) continue;
-        
         const char* last = strrchr(p, '/');
         const char* img = last ? last + 1 : p;
-        
-        if (strcmp(img, name) == 0 || strstr(img, name)) {
+        if (strcmp(img, name) == 0) {
             return (uint64_t)_dyld_get_image_header(i);
         }
     }
-    return 0;
+    
+    // 第二轮允许模糊匹配，取名字最短（最贴近）的那个，避免被 .debug.dylib 抢走
+    uint64_t best = 0;
+    size_t bestLen = (size_t)-1;
+    for (uint32_t i = 0; i < cnt; i++) {
+        const char* p = _dyld_get_image_name(i);
+        if (!p) continue;
+        const char* last = strrchr(p, '/');
+        const char* img = last ? last + 1 : p;
+        if (strstr(img, name)) {
+            size_t len = strlen(img);
+            if (len < bestLen) {
+                bestLen = len;
+                best = (uint64_t)_dyld_get_image_header(i);
+            }
+        }
+    }
+    return best;
 }
 
 uint64_t MemEngine::modSize(const char* name) {
@@ -182,9 +199,9 @@ bool MemEngine::writeVal(uint64_t addr, DataType type, const char* val) {
     size_t sz = typeSize(type);
     
     switch (type) {
-        case DT_I8:  { int8_t v = (int8_t)atoi(val); memcpy(buf, &v, 1); break; }
-        case DT_I16: { int16_t v = (int16_t)atoi(val); memcpy(buf, &v, 2); break; }
-        case DT_I32: { int32_t v = (int32_t)atoi(val); memcpy(buf, &v, 4); break; }
+        case DT_I8:  { int8_t v = (int8_t)strtol(val, NULL, 10); memcpy(buf, &v, 1); break; }
+        case DT_I16: { int16_t v = (int16_t)strtol(val, NULL, 10); memcpy(buf, &v, 2); break; }
+        case DT_I32: { int32_t v = (int32_t)strtol(val, NULL, 10); memcpy(buf, &v, 4); break; }
         case DT_I64: { int64_t v = atoll(val); memcpy(buf, &v, 8); break; }
         case DT_U8:  { uint8_t v = (uint8_t)strtoul(val, NULL, 10); memcpy(buf, &v, 1); break; }
         case DT_U16: { uint16_t v = (uint16_t)strtoul(val, NULL, 10); memcpy(buf, &v, 2); break; }

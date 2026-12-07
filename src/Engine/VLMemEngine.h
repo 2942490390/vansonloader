@@ -95,6 +95,8 @@ typedef VLMemResultItem VMemResultItem;
 @property (nonatomic, assign) double floatTolerance;
 @property (nonatomic, assign) uint64_t groupSearchRange;
 @property (nonatomic, assign) BOOL groupAnchorMode;
+@property (nonatomic, assign) uint64_t searchRangeStart;
+@property (nonatomic, assign) uint64_t searchRangeEnd;
 @property (nonatomic, assign) NSUInteger resultLimit;
 
 #pragma mark - 内存搜索

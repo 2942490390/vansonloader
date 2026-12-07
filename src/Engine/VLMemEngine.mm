@@ -30,8 +30,18 @@ static NSString *VLStringFromVisibleBytes(const uint8_t *bytes, NSUInteger lengt
     return str ?: @"";
 }
 
-static uint64_t VLParseUnsignedSetting(NSString *text, uint64_t fallback) {
-    NSString *trimmed = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+// 注意：这里的入参可能是 NSNumber（旧版本存的是 NSNumber），
+// 直接对它调 stringByTrimmingCharactersInSet: 会抛 unrecognized selector 把 SpringBoard 打崩。
+static uint64_t VLParseUnsignedSetting(id text, uint64_t fallback) {
+    NSString *str = nil;
+    if ([text isKindOfClass:[NSNumber class]]) {
+        return [(NSNumber *)text unsignedLongLongValue];
+    } else if ([text isKindOfClass:[NSString class]]) {
+        str = (NSString *)text;
+    } else {
+        return fallback;
+    }
+    NSString *trimmed = [str stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (trimmed.length == 0) return fallback;
 
     const char *cstr = [trimmed UTF8String];
@@ -116,6 +126,13 @@ static double VLParseDoubleSetting(NSString *text, double fallback) {
         _groupSearchRange = VLParseUnsignedSetting(groupRangeText, 0x100);
         _core->setGroupSearchRange(_groupSearchRange);
 
+        // 搜索地址范围（默认 0x100000000 ~ 0x200000000）
+        _searchRangeStart = VLParseUnsignedSetting([def objectForKey:@"searchRangeStart"], 0x100000000ULL);
+        _searchRangeEnd = VLParseUnsignedSetting([def objectForKey:@"searchRangeEnd"], 0x200000000ULL);
+        if (_searchRangeStart < 0x10000ULL) _searchRangeStart = 0x100000000ULL;
+        if (_searchRangeEnd <= _searchRangeStart) _searchRangeEnd = _searchRangeStart + 0x10000000ULL;
+        _core->setSearchRange(_searchRangeStart, _searchRangeEnd);
+
         id anchorObj = [def objectForKey:@"groupAnchorMode"];
         _groupAnchorMode = anchorObj ? [def boolForKey:@"groupAnchorMode"] : NO;
         _core->setGroupAnchorMode(_groupAnchorMode);
@@ -159,6 +176,18 @@ static double VLParseDoubleSetting(NSString *text, double fallback) {
 - (void)setGroupSearchRange:(uint64_t)groupSearchRange {
     _groupSearchRange = groupSearchRange;
     _core->setGroupSearchRange(groupSearchRange);
+}
+
+- (void)setSearchRangeStart:(uint64_t)searchRangeStart {
+    _searchRangeStart = searchRangeStart;
+    if (_searchRangeEnd <= _searchRangeStart) _searchRangeEnd = _searchRangeStart + 0x10000000ULL;
+    _core->setSearchRange(_searchRangeStart, _searchRangeEnd);
+}
+
+- (void)setSearchRangeEnd:(uint64_t)searchRangeEnd {
+    _searchRangeEnd = searchRangeEnd;
+    if (_searchRangeEnd <= _searchRangeStart) _searchRangeStart = (_searchRangeEnd > 0x10000000ULL) ? (_searchRangeEnd - 0x10000000ULL) : 0x10000ULL;
+    _core->setSearchRange(_searchRangeStart, _searchRangeEnd);
 }
 
 - (void)setGroupAnchorMode:(BOOL)groupAnchorMode {

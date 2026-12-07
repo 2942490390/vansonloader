@@ -70,6 +70,16 @@ public:
     
     void setGroupAnchorMode(bool enabled) { _groupAnchorMode = enabled; }
     bool getGroupAnchorMode() const { return _groupAnchorMode; }
+
+    // 搜索地址范围（限制 scan / scanNearby / 联合搜索）
+    void setSearchRange(uint64_t start, uint64_t end) {
+        if (start < 0x10000ULL) start = 0x10000ULL;
+        if (end <= start) end = start + 0x10000000ULL;
+        _searchStart = start;
+        _searchEnd = end;
+    }
+    uint64_t getSearchStart() const { return _searchStart; }
+    uint64_t getSearchEnd() const { return _searchEnd; }
     
     void setStoragePath(const std::string& path, const std::string& swapPath);
     bool restoreResultsFromFile(const std::string& filePath, size_t resultCount);
@@ -112,6 +122,8 @@ private:
     size_t _resultLimit;
     double _floatTolerance;
     uint64_t _groupSearchRange;
+    uint64_t _searchStart;
+    uint64_t _searchEnd;
     bool _groupAnchorMode;
     
     std::string _storagePath;

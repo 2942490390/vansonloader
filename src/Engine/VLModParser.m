@@ -30,7 +30,16 @@ NSMutableArray<VLScriptItem *> *g_scriptItems = nil;
         @try {
             NSSet *classes = [NSSet setWithObjects:[NSMutableArray class], [VModItem class], nil];
             NSMutableArray *items = [NSKeyedUnarchiver unarchivedObjectOfClasses:classes fromData:ptrData error:nil];
-            if (items) g_ptrItems = items;
+            if (items) {
+                // 旧版本写入的指针链结果偏移顺序是错的，解析出来全是 (Err)/(Null)，
+                // 这里直接丢弃，等用户重新搜一次即可，避免脏数据一直挂在列表里。
+                NSMutableArray *clean = [NSMutableArray arrayWithCapacity:items.count];
+                for (VLModItem *it in items) {
+                    if ([it.uniqueId hasPrefix:@"vlchain_"]) continue;
+                    [clean addObject:it];
+                }
+                g_ptrItems = clean;
+            }
         } @catch (NSException *e) {}
     }
     

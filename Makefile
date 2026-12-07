@@ -21,6 +21,8 @@ VansonLoader_FILES = \
 	src/Core/VLMemCore.cpp \
 	src/Core/VLDebugCore.cpp \
 	src/Core/VLDisasm.cpp \
+	src/Core/VLPlatformCompat.c \
+	src/Core/VLPointerChain.cpp \
 	src/Models/VLModItem.m \
 	src/Models/VLScriptItem.m \
 	src/Engine/VLModEngine.mm \
@@ -37,6 +39,8 @@ VansonLoader_FILES = \
 	src/UI/VLPanelNav.m \
 	src/UI/VLPanelMemory.m \
 	src/UI/VLPanelToolbox.m \
+	src/UI/VLPanelPtrChain.mm \
+	src/UI/VLPointerChainUI.m \
 	src/UI/VLOverlayWindow.m \
 	src/UI/VLTools.m \
 	src/UI/VLAbout.m \
@@ -68,7 +72,7 @@ VansonLoader_FILES = \
 	src/Utils/Lang/VLLang_AR.cpp
 
 VansonLoader_FRAMEWORKS = UIKit Foundation MobileCoreServices UniformTypeIdentifiers AVFoundation Security JavaScriptCore
-VansonLoader_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR) -DVERSION_STRING=@\"$(VANSONLOADER_VERSION)\" -Wno-error=\#warnings -Wno-error=unguarded-availability-new
+VansonLoader_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR) -DVERSION_STRING=@\"$(VANSONLOADER_VERSION)\" -Wno-error=\#warnings
 VansonLoader_CXXFLAGS = -std=c++17 -fvisibility=hidden -fvisibility-inlines-hidden -Wno-error=\#warnings
 VansonLoader_CCFLAGS = -std=c++17 -Wno-error=\#warnings
 

@@ -16,8 +16,16 @@
 // ═══ 全局实例 & 常量 ═══
 VPanelImpl *g_panel = nil;
 
-static uint64_t VLPanelParseUnsignedSetting(NSString *text, uint64_t fallback) {
-    NSString *trimmed = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+static uint64_t VLPanelParseUnsignedSetting(id text, uint64_t fallback) {
+    NSString *str = nil;
+    if ([text isKindOfClass:[NSNumber class]]) {
+        return [(NSNumber *)text unsignedLongLongValue];
+    } else if ([text isKindOfClass:[NSString class]]) {
+        str = (NSString *)text;
+    } else {
+        return fallback;
+    }
+    NSString *trimmed = [str stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (trimmed.length == 0) return fallback;
 
     const char *cstr = [trimmed UTF8String];
@@ -27,8 +35,16 @@ static uint64_t VLPanelParseUnsignedSetting(NSString *text, uint64_t fallback) {
     return (uint64_t)parsed;
 }
 
-static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
-    NSString *trimmed = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+static double VLPanelParseDoubleSetting(id text, double fallback) {
+    NSString *str = nil;
+    if ([text isKindOfClass:[NSNumber class]]) {
+        return [(NSNumber *)text doubleValue];
+    } else if ([text isKindOfClass:[NSString class]]) {
+        str = (NSString *)text;
+    } else {
+        return fallback;
+    }
+    NSString *trimmed = [str stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (trimmed.length == 0) return fallback;
 
     const char *cstr = [trimmed UTF8String];
@@ -266,7 +282,7 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
 
     // ═══ 内存搜索设置 ═══
     CGFloat settingCellH = 54;
-    CGFloat searchSettingsH = titleH + innerPad + settingCellH * 2 + rowGap + innerPad;
+    CGFloat searchSettingsH = titleH + innerPad + settingCellH * 3 + rowGap * 2 + innerPad;
     UIView *searchBox = [self createBox:VL(@"Tool_SearchSettings") x:pad y:y w:colW];
     searchBox.frame = CGRectMake(pad, y, colW, searchSettingsH);
 
@@ -277,6 +293,7 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
     CGFloat settingsRightX = innerPad + cellW + cellGap;
     CGFloat topY = row1Y;
     CGFloat bottomY = row1Y + settingCellH + rowGap;
+    CGFloat rangeY = bottomY + settingCellH + rowGap;
 
     void (^addSettingLabel)(NSString *, CGRect) = ^(NSString *title, CGRect frame) {
         UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(frame.origin.x, frame.origin.y, frame.size.width, 16)];
@@ -330,6 +347,32 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
     [self styleSegment:_fuzzyRepeatSeg];
     [_fuzzyRepeatSeg addTarget:self action:@selector(onFuzzyRepeatChanged:) forControlEvents:UIControlEventValueChanged];
     [searchBox addSubview:_fuzzyRepeatSeg];
+
+    // 搜索地址范围：起始 / 结束，左右结构，限制 搜索 / 临近搜索 / 联合搜索
+    VMemEngine *memEngine = [VMemEngine shared];
+    CGRect rangeStartFrame = CGRectMake(leftX, rangeY, cellW, settingCellH);
+    addSettingLabel(VL(@"Set_Search_Start"), rangeStartFrame);
+    _searchStartField = [[UITextField alloc] initWithFrame:CGRectMake(rangeStartFrame.origin.x, rangeStartFrame.origin.y + 20, rangeStartFrame.size.width, btnH)];
+    _searchStartField.text = [NSString stringWithFormat:@"0x%llX", (unsigned long long)memEngine.searchRangeStart];
+    _searchStartField.placeholder = @"0x100000000";
+    _searchStartField.keyboardType = UIKeyboardTypeNumbersAndPunctuation;
+    _searchStartField.returnKeyType = UIReturnKeyDone;
+    _searchStartField.delegate = self;
+    [_searchStartField addTarget:self action:@selector(onMemorySettingFieldDidEnd:) forControlEvents:UIControlEventEditingDidEnd];
+    [self styleSettingField:_searchStartField];
+    [searchBox addSubview:_searchStartField];
+
+    CGRect rangeEndFrame = CGRectMake(settingsRightX, rangeY, cellW, settingCellH);
+    addSettingLabel(VL(@"Set_Search_End"), rangeEndFrame);
+    _searchEndField = [[UITextField alloc] initWithFrame:CGRectMake(rangeEndFrame.origin.x, rangeEndFrame.origin.y + 20, rangeEndFrame.size.width, btnH)];
+    _searchEndField.text = [NSString stringWithFormat:@"0x%llX", (unsigned long long)memEngine.searchRangeEnd];
+    _searchEndField.placeholder = @"0x200000000";
+    _searchEndField.keyboardType = UIKeyboardTypeNumbersAndPunctuation;
+    _searchEndField.returnKeyType = UIReturnKeyDone;
+    _searchEndField.delegate = self;
+    [_searchEndField addTarget:self action:@selector(onMemorySettingFieldDidEnd:) forControlEvents:UIControlEventEditingDidEnd];
+    [self styleSettingField:_searchEndField];
+    [searchBox addSubview:_searchEndField];
 
     [_toolsScroll addSubview:searchBox];
     y += searchSettingsH + gap;
@@ -533,9 +576,17 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
         VModItem *item = ds[idx];
 
         UIContextualAction *deleteAction = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:VL(@"Btn_Delete") handler:^(UIContextualAction *action, UIView *sourceView, void (^completionHandler)(BOOL)) {
+            if (idx >= ds.count) { completionHandler(NO); return; }
             [ds removeObjectAtIndex:idx];
             [VModParser saveConfig];
-            [tableView deleteRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationFade];
+            // 这里是「分页」列表：每页固定 kPageSize(50) 行，删掉一条后下一页会立刻补上一条，
+            // 所以 numberOfRows 常常还是 50。此时用 deleteRowsAtIndexPaths 就等于「删了 1 行但行数没变」，
+            // UIKit 直接抛 invalid update 崩溃。改为整表刷新 + 页码收敛。
+            NSUInteger total = ds.count;
+            NSInteger totalPages = MAX(1, (NSInteger)((total + kPageSize - 1) / kPageSize));
+            if (self.tbPage >= totalPages) self.tbPage = totalPages - 1;
+            if (self.tbPage < 0) self.tbPage = 0;
+            [tableView reloadData];
             [self updateTbPager];
             completionHandler(YES);
         }];
@@ -593,7 +644,8 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
         item.lockValue = @"";
     }
     [VModParser saveConfig];
-    [_tbTable reloadData];
+    // 不要 reloadData：会立刻重建 cell，把 UISwitch 的切换动画（液态玻璃过渡）打断，
+    // 表现为「其它开关有动画、指针开关没有」。这里只保存状态，边框动画由 cell 自己完成。
 }
 
 - (void)cellDidToggleEnabled:(VLModItem *)item isEnabled:(BOOL)enabled {
@@ -748,6 +800,19 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
         field.text = [NSString stringWithFormat:@"%g", tolerance];
         [def setObject:field.text forKey:@"floatTolerance"];
         [VMemEngine shared].floatTolerance = tolerance;
+    } else if (field == _searchStartField) {
+        uint64_t start = VLPanelParseUnsignedSetting(field.text, [VMemEngine shared].searchRangeStart);
+        if (start < 0x10000ULL) start = 0x100000000ULL;
+        field.text = [NSString stringWithFormat:@"0x%llX", (unsigned long long)start];
+        [def setObject:field.text forKey:@"searchRangeStart"];
+        [VMemEngine shared].searchRangeStart = start;
+        _searchEndField.text = [NSString stringWithFormat:@"0x%llX", (unsigned long long)[VMemEngine shared].searchRangeEnd];
+    } else if (field == _searchEndField) {
+        uint64_t end = VLPanelParseUnsignedSetting(field.text, [VMemEngine shared].searchRangeEnd);
+        if (end <= [VMemEngine shared].searchRangeStart) end = [VMemEngine shared].searchRangeStart + 0x10000000ULL;
+        field.text = [NSString stringWithFormat:@"0x%llX", (unsigned long long)end];
+        [def setObject:field.text forKey:@"searchRangeEnd"];
+        [VMemEngine shared].searchRangeEnd = end;
     }
 
     [def synchronize];
@@ -907,7 +972,23 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
 #pragma mark - Notifications
 
 - (void)onLanguageChanged {
-    CGFloat w = _bgView.frame.size.width;
+    // 注意：bgView 上有 S/M/L + 竖屏 base 的 scale transform，
+    // frame 返回的是「缩放后的包围盒」，不能当布局宽度用（否则每切一次语言就再缩一次）。
+    // 布局宽度必须用未缩放的 bounds，并且把各页 / 滚动容器的宽度一起复位，
+    // 否则上一次按错误宽度重建过的容器会被继续沿用，越切越小。
+    CGFloat w = _bgView.bounds.size.width;
+    if (w < 1) w = 560;
+
+    CGFloat bodyH = _panelBody.bounds.size.height;
+    CGFloat pageH = MAX(_pageTools.bounds.size.height, bodyH);
+    CGFloat aboutH = MAX(_pageAbout.bounds.size.height, bodyH);
+
+    _pageTools.frame = CGRectMake(0, 0, w, pageH);
+    _toolsScroll.frame = CGRectMake(0, 0, w, bodyH);
+    _pageAbout.frame = CGRectMake(0, 0, w, aboutH);
+    _aboutScroll.frame = CGRectMake(0, 0, w, bodyH);
+    _panelBody.frame = CGRectMake(0, 44, w, _panelBody.bounds.size.height);
+
     // 重建导航栏
     for (UIView *v in _navBar.subviews) [v removeFromSuperview];
     [_navBar removeFromSuperview];
