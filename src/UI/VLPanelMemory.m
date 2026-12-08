@@ -4,6 +4,7 @@
  */
 
 #import "VLPanel+Internal.h"
+#include <stdlib.h>
 
 static VMemDataType VLNearbyTypeForSelection(NSInteger index) {
     switch (index) {

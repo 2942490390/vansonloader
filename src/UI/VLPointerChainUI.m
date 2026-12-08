@@ -4,6 +4,7 @@
  */
 
 #import "VLPointerChainUI.h"
+#include <stdlib.h>
 #import "VLPanel+Internal.h"
 #import "../Utils/VLLocalization.h"
 

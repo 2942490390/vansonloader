@@ -3,6 +3,7 @@
  */
 
 #import "VLWatchOverlay.h"
+#include <stdlib.h>
 #import "VLDockBadge.h"
 #import "VLPanelSizeHelper.h"
 #import "VLLayout.h"

@@ -4,6 +4,7 @@
  */
 
 #import "VLPanel+Internal.h"
+#include <stdlib.h>
 
 #define BROWSER_AUTO_REFRESH_INTERVAL 0.5
 

@@ -4,6 +4,7 @@
  */
 
 #import "VLDebugEngine.h"
+#include <stdlib.h>
 #import "../Core/VLCore.hpp"
 #import "../Core/VLDebugCore.hpp"
 #import "../Core/VLDisasm.hpp"

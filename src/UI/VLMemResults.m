@@ -5,6 +5,7 @@
  */
 
 #import "VLMemResults.h"
+#include <stdlib.h>
 #import "VLPanelSizeHelper.h"
 #import "VLMemoryBrowser.h"
 #import "VLWatchOverlay.h"

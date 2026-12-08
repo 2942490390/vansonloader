@@ -5,6 +5,7 @@
  */
 
 #import "VLMemoryBrowser.h"
+#include <stdlib.h>
 #import "VLStringEditorViewController.h"
 #import "VLPanelSizeHelper.h"
 #import "VLDockBadge.h"

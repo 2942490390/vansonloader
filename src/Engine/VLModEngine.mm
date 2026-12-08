@@ -4,6 +4,7 @@
  */
 
 #import "VLModEngine.h"
+#include <stdlib.h>
 #import "../Core/VLCore.hpp"
 #import "../Utils/VLCrypto.h"
 #import "../Utils/VLLocalization.h"

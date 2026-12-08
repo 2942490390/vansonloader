@@ -4,6 +4,7 @@
  */
 
 #import "VLScriptEngine.h"
+#include <stdlib.h>
 #import "VLMemEngine.h"
 #import "../Utils/VLLocalization.h"
 #import <UIKit/UIKit.h>
