@@ -34,8 +34,20 @@ static inline UIEdgeInsets VLSafeAreaInsetsForView(UIView *view) {
             insets.right = MAX(insets.right, windowInsets.right);
 
             if (@available(iOS 13.0, *)) {
+                // 只合并「形状相同」的窗口：横屏时把竖屏窗口（如 SpringBoard 主屏）
+                // 的 top=59 / bottom=34 混进来，会算出高 300 的假安全区，
+                // 面板高度就从 316 掉到 255，看起来就是「小一圈」。
+                CGSize selfSize = view.bounds.size;
+                BOOL selfLandscape = (selfSize.width >= selfSize.height);
                 for (UIWindow *candidate in window.windowScene.windows) {
                     if (candidate.hidden || candidate.alpha <= 0.01) continue;
+                    if (candidate == window) {
+                        // 自己所在窗口始终参与
+                    } else {
+                        CGSize cs = candidate.bounds.size;
+                        if (CGRectIsEmpty(candidate.bounds)) continue;
+                        if ((cs.width >= cs.height) != selfLandscape) continue;
+                    }
                     UIEdgeInsets candidateInsets = candidate.safeAreaInsets;
                     insets.top = MAX(insets.top, candidateInsets.top);
                     insets.left = MAX(insets.left, candidateInsets.left);

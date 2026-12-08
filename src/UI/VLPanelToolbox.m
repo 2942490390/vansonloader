@@ -792,13 +792,54 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
     [self.browserFusionView addSubview:goBtn];
     y += 32;
 
-    NSArray *types = @[@"I32", @"I64", @"F32", @"F64", @"Hex"];
+    // 浏览页数据类型：12 档，单行放不下 → 左右箭头 + 横向滚动
+    NSArray *types = @[@"I8", @"I16", @"I32", @"I64", @"F32", @"U8", @"U16",
+                       @"U32", @"U64", @"F64", @"Hex", @"Str"];
+    CGFloat arrowW = 22, arrowGap = 4;
+    CGFloat scrollW = totalW - (arrowW + arrowGap) * 2;
+
+    self.browserTypeScroll = [[UIScrollView alloc] initWithFrame:CGRectMake(arrowW + arrowGap, y, scrollW, 24)];
+    self.browserTypeScroll.showsHorizontalScrollIndicator = NO;
+    self.browserTypeScroll.showsVerticalScrollIndicator = NO;
+    self.browserTypeScroll.bounces = NO;
+    self.browserTypeScroll.backgroundColor = [UIColor clearColor];
+    [self.browserFusionView addSubview:self.browserTypeScroll];
+
+    CGFloat segW = 44;
     self.browserTypeSeg = [[UISegmentedControl alloc] initWithItems:types];
-    self.browserTypeSeg.frame = CGRectMake(0, y, totalW, 24);
+    self.browserTypeSeg.frame = CGRectMake(0, 0, segW * types.count, 24);
     self.browserTypeSeg.selectedSegmentIndex = 0;
     [self styleSegment:self.browserTypeSeg];
+    // 固定每段宽度，避免 12 段被压成看不清的小格
+    for (NSInteger i = 0; i < (NSInteger)types.count; i++) {
+        [self.browserTypeSeg setWidth:segW forSegmentAtIndex:i];
+    }
     [self.browserTypeSeg addTarget:self action:@selector(browserTypeChanged) forControlEvents:UIControlEventValueChanged];
-    [self.browserFusionView addSubview:self.browserTypeSeg];
+    [self.browserTypeScroll addSubview:self.browserTypeSeg];
+    self.browserTypeScroll.contentSize = CGSizeMake(segW * types.count, 24);
+
+    // 左右箭头：切换上一个/下一个数据类型
+    self.browserTypePrevBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    self.browserTypePrevBtn.frame = CGRectMake(0, y, arrowW, 24);
+    [self.browserTypePrevBtn setTitle:@"◀" forState:UIControlStateNormal];
+    [self.browserTypePrevBtn setTitleColor:[accent colorWithAlphaComponent:0.6] forState:UIControlStateNormal];
+    self.browserTypePrevBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13];
+    self.browserTypePrevBtn.layer.cornerRadius = 5;
+    self.browserTypePrevBtn.layer.borderWidth = 0.8;
+    self.browserTypePrevBtn.layer.borderColor = [accent colorWithAlphaComponent:0.22].CGColor;
+    [self.browserTypePrevBtn addTarget:self action:@selector(browserTypePrevTap) forControlEvents:UIControlEventTouchUpInside];
+    [self.browserFusionView addSubview:self.browserTypePrevBtn];
+
+    self.browserTypeNextBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    self.browserTypeNextBtn.frame = CGRectMake(totalW - arrowW, y, arrowW, 24);
+    [self.browserTypeNextBtn setTitle:@"▶" forState:UIControlStateNormal];
+    [self.browserTypeNextBtn setTitleColor:[accent colorWithAlphaComponent:0.6] forState:UIControlStateNormal];
+    self.browserTypeNextBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13];
+    self.browserTypeNextBtn.layer.cornerRadius = 5;
+    self.browserTypeNextBtn.layer.borderWidth = 0.8;
+    self.browserTypeNextBtn.layer.borderColor = [accent colorWithAlphaComponent:0.22].CGColor;
+    [self.browserTypeNextBtn addTarget:self action:@selector(browserTypeNextTap) forControlEvents:UIControlEventTouchUpInside];
+    [self.browserFusionView addSubview:self.browserTypeNextBtn];
     y += 28;
 
     self.browserTable = [[UITableView alloc] initWithFrame:CGRectMake(0, y, totalW, h - y) style:UITableViewStylePlain];
@@ -831,29 +872,85 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
             break;
         }
     }
-    self.browserTypeSeg.frame = CGRectMake(0, 32, totalW, 24);
+    CGFloat arrowW = 22, arrowGap = 4;
+    CGFloat scrollW = totalW - (arrowW + arrowGap) * 2;
+    self.browserTypePrevBtn.frame = CGRectMake(0, 32, arrowW, 24);
+    self.browserTypeNextBtn.frame = CGRectMake(totalW - arrowW, 32, arrowW, 24);
+    self.browserTypeScroll.frame = CGRectMake(arrowW + arrowGap, 32, scrollW, 24);
+    self.browserTypeScroll.contentOffset = CGPointMake(self.browserTypeScroll.contentOffset.x,
+                                                       self.browserTypeScroll.contentOffset.y);
+    self.browserTypeSeg.frame = CGRectMake(0, 0, 44 * self.browserTypeSeg.numberOfSegments, 24);
+    [self browserTypeEnsureVisible];
     self.browserTable.frame = CGRectMake(0, 60, totalW, totalH - 60);
 }
 
 - (VMemDataType)browserCurrentType {
-    switch (self.browserTypeSeg.selectedSegmentIndex) {
-        case 0: return VMemDataTypeI32;
-        case 1: return VMemDataTypeI64;
-        case 2: return VMemDataTypeF32;
-        case 3: return VMemDataTypeF64;
-        default: return VMemDataTypeU8;
+    NSInteger idx = self.browserTypeSeg.selectedSegmentIndex;
+    if (idx < 0 || idx >= 12) idx = 0;
+    switch (idx) {
+        case 0:  return VMemDataTypeI8;
+        case 1:  return VMemDataTypeI16;
+        case 2:  return VMemDataTypeI32;
+        case 3:  return VMemDataTypeI64;
+        case 4:  return VMemDataTypeF32;
+        case 5:  return VMemDataTypeU8;
+        case 6:  return VMemDataTypeU16;
+        case 7:  return VMemDataTypeU32;
+        case 8:  return VMemDataTypeU64;
+        case 9:  return VMemDataTypeF64;
+        case 10: return VMemDataTypeU8;      // Hex：逐字节查看
+        default: return VMemDataTypeString;  // Str
     }
 }
 
 - (void)browserUpdateTypeSize {
-    switch (self.browserTypeSeg.selectedSegmentIndex) {
-        case 0: self.browserTypeSize = 4; break;
-        case 1: self.browserTypeSize = 8; break;
-        case 2: self.browserTypeSize = 4; break;
-        case 3: self.browserTypeSize = 8; break;
-        default: self.browserTypeSize = 1; break;
-    }
+    NSInteger idx = self.browserTypeSeg.selectedSegmentIndex;
+    static const size_t sizes[12] = {1, 2, 4, 8, 4, 1, 2, 4, 8, 8, 1, 1};
+    if (idx < 0 || idx >= 12) idx = 0;
+    self.browserTypeSize = sizes[idx];
 }
+
+// Hex / Str 只读，不弹写值框、不进多选
+- (BOOL)browserTypeAllowsEdit {
+    NSInteger idx = self.browserTypeSeg.selectedSegmentIndex;
+    return !(idx == 10 || idx == 11);
+}
+
+- (void)browserTypeEnsureVisible {
+    if (!self.browserTypeScroll) return;
+    NSInteger idx = self.browserTypeSeg.selectedSegmentIndex;
+    if (idx < 0) return;
+    CGFloat segW = 44;
+    CGFloat minX = idx * segW, maxX = minX + segW;
+    CGFloat left = self.browserTypeScroll.contentOffset.x;
+    CGFloat right = left + self.browserTypeScroll.bounds.size.width;
+    CGFloat target = left;
+    if (minX < left) target = minX;
+    else if (maxX > right) target = maxX - self.browserTypeScroll.bounds.size.width;
+    CGFloat maxOffset = MAX(0, self.browserTypeScroll.contentSize.width - self.browserTypeScroll.bounds.size.width);
+    target = MAX(0, MIN(maxOffset, target));
+    [self.browserTypeScroll setContentOffset:CGPointMake(target, 0) animated:YES];
+    self.browserTypePrevBtn.enabled = (idx > 0);
+    self.browserTypeNextBtn.enabled = (idx < 11);
+    self.browserTypePrevBtn.alpha = self.browserTypePrevBtn.enabled ? 1.0 : 0.3;
+    self.browserTypeNextBtn.alpha = self.browserTypeNextBtn.enabled ? 1.0 : 0.3;
+}
+
+- (void)browserTypeStep:(NSInteger)delta {
+    NSInteger idx = self.browserTypeSeg.selectedSegmentIndex + delta;
+    if (idx < 0) idx = 0;
+    if (idx > 11) idx = 11;
+    if (idx == self.browserTypeSeg.selectedSegmentIndex) {
+        [self browserTypeEnsureVisible];
+        return;
+    }
+    self.browserTypeSeg.selectedSegmentIndex = idx;
+    [self browserTypeEnsureVisible];
+    [self browserTypeChanged];
+}
+
+- (void)browserTypePrevTap { [self browserTypeStep:-1]; }
+- (void)browserTypeNextTap { [self browserTypeStep:1]; }
 
 - (void)browserTypeChanged {
     [self exitBrowserMultiSelectMode];
@@ -1083,7 +1180,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
 
 - (void)toggleBrowserSelectionAtIndexPath:(NSIndexPath *)indexPath {
     if (indexPath.row >= (NSInteger)self.browserMemoryData.count) return;
-    if (self.browserTypeSeg.selectedSegmentIndex == 4) return;
+    if (![self browserTypeAllowsEdit]) return;
 
     NSMutableDictionary *item = self.browserMemoryData[indexPath.row];
     NSNumber *addrKey = item[@"addr"];
@@ -1110,7 +1207,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
 }
 
 - (void)selectAllVisibleBrowserRows {
-    if (self.browserTypeSeg.selectedSegmentIndex == 4) return;
+    if (![self browserTypeAllowsEdit]) return;
     VMemDataType type = [self browserCurrentType];
     for (NSMutableDictionary *item in self.browserMemoryData) {
         NSNumber *addrKey = item[@"addr"];

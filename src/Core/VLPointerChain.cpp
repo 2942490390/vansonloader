@@ -12,6 +12,10 @@
 #include "VLCore.hpp"
 
 #include <cstring>
+#include <cstdio>
+#include <map>
+#include <set>
+#include <unistd.h>
 #include <mach/mach.h>
 #include <mach/vm_map.h>
 #include <mach/vm_region.h>
@@ -51,8 +55,138 @@ std::string imageBasename(const char *p) {
     return std::string(last ? last + 1 : p);
 }
 
-std::vector<ModuleInfo> collectModules() {
-    std::vector<ModuleInfo> out;
+// proc_regionfilename 在部分 iOS 版本不可用，用弱链接避免启动失败
+extern "C" int proc_regionfilename(int pid, uint64_t address, void *buffer,
+                                   uint32_t buffersize) __attribute__((weak_import));
+
+// 从 Mach-O 头里取一个可读名字（dyld 名字为空时兜底）
+std::string nameFromHeader(const struct mach_header_64 *hdr, uint64_t base) {
+    if (!hdr || hdr->magic != MH_MAGIC_64) return std::string();
+    const uint8_t *p = (const uint8_t *)hdr + sizeof(struct mach_header_64);
+    uint32_t ncmds = hdr->ncmds;
+    for (uint32_t c = 0; c < ncmds; c++) {
+        const struct load_command *lc = (const struct load_command *)p;
+        if (lc->cmdsize == 0) break;
+        if (lc->cmd == LC_ID_DYLIB) {
+            const struct dylib_command *d = (const struct dylib_command *)lc;
+            if (d->dylib.name.offset < lc->cmdsize) {
+                const char *nm = (const char *)lc + d->dylib.name.offset;
+                std::string base2 = imageBasename(nm);
+                if (!base2.empty()) return base2;
+            }
+        }
+        p += lc->cmdsize;
+    }
+    char buf[32];
+    snprintf(buf, sizeof(buf), "anon_0x%llX", (unsigned long long)base);
+    return std::string(buf);
+}
+
+bool imageRange(const struct mach_header_64 *hdr, intptr_t slide,
+                uint64_t *outMin, uint64_t *outMax) {
+    if (!hdr) return false;
+    uint64_t minAddr = UINT64_MAX, maxAddr = 0;
+    const uint8_t *p = (const uint8_t *)hdr + sizeof(struct mach_header_64);
+    uint32_t ncmds = hdr->ncmds;
+    for (uint32_t c = 0; c < ncmds; c++) {
+        const struct load_command *lc = (const struct load_command *)p;
+        if (lc->cmdsize == 0) break;
+        if (lc->cmd == LC_SEGMENT_64) {
+            const struct segment_command_64 *seg = (const struct segment_command_64 *)lc;
+            bool pageZero = (strncmp(seg->segname, "__PAGEZERO", 16) == 0);
+            if (seg->vmsize > 0 && !pageZero) {
+                uint64_t s2 = seg->vmaddr + slide;
+                uint64_t e2 = s2 + seg->vmsize;
+                if (s2 < minAddr) minAddr = s2;
+                if (e2 > maxAddr) maxAddr = e2;
+            }
+        }
+        p += lc->cmdsize;
+    }
+    if (maxAddr <= minAddr) return false;
+    *outMin = minAddr;
+    *outMax = maxAddr;
+    return true;
+}
+
+
+// 只把「真正的可执行镜像」当模块：必须以 Mach-O 头开头、含可执行 __TEXT 段、
+// 不是 MH_OBJECT。这样 .png/.ttf/.plist 这类被映射进来的数据文件不会混进列表。
+bool readTaskBytes(uint64_t addr, void *buf, size_t len) {
+    vm_size_t got = 0;
+    kern_return_t kr = vm_read_overwrite(mach_task_self(), (vm_address_t)addr, (vm_size_t)len,
+                                         (vm_address_t)buf, &got);
+    return (kr == KERN_SUCCESS && got == len);
+}
+
+bool machOAtAddress(uint64_t base, uint64_t *outStart, uint64_t *outEnd) {
+    uint32_t magic = 0;
+    if (!readTaskBytes(base, &magic, sizeof(magic))) return false;
+    // fat/通用二进制容器不是单个模块，直接排除
+    if (magic != MH_MAGIC_64 && magic != MH_CIGAM_64) return false;
+
+    struct mach_header_64 hdr;
+    if (!readTaskBytes(base, &hdr, sizeof(hdr))) return false;
+    if (hdr.filetype == MH_OBJECT || hdr.filetype == MH_CORE) return false;
+
+    size_t cmdsSize = hdr.sizeofcmds;
+    if (cmdsSize == 0 || cmdsSize > 65536) return false;
+    std::vector<uint8_t> cmds(cmdsSize);
+    if (!readTaskBytes(base + sizeof(hdr), cmds.data(), cmdsSize)) return false;
+
+    bool execText = false;
+    uint64_t textStart = 0, textEnd = 0;
+    const uint8_t *p = cmds.data();
+    const uint8_t *end = p + cmdsSize;
+    for (uint32_t c = 0; c < hdr.ncmds && p + sizeof(struct load_command) <= end; c++) {
+        const struct load_command *lc = (const struct load_command *)p;
+        if (lc->cmdsize < sizeof(struct load_command) || p + lc->cmdsize > end) break;
+        if (lc->cmd == LC_SEGMENT_64) {
+            const struct segment_command_64 *seg = (const struct segment_command_64 *)lc;
+            const char *nm = seg->segname;
+            if (seg->vmsize > 0 && strncmp(nm, "__PAGEZERO", 16) != 0) {
+                uint64_t s2 = seg->vmaddr;
+                if (c == 0 || s2 < textStart || textStart == 0) textStart = s2;
+                if (s2 + seg->vmsize > textEnd) textEnd = s2 + seg->vmsize;
+                if (strncmp(nm, "__TEXT", 16) == 0 && (seg->initprot & VM_PROT_EXECUTE)) {
+                    execText = true;
+                }
+            }
+        }
+        p += lc->cmdsize;
+    }
+    if (!execText) return false;
+    *outStart = textStart;
+    *outEnd = textEnd;
+    return true;
+}
+
+// 数据文件后缀黑名单（即使某个数据段意外可执行也不收）
+bool nameLooksDataFile(const std::string &name) {
+    static const char *exts[] = {
+        ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ttf", ".otf", ".ttc",
+        ".plist", ".json", ".xml", ".strings", ".car", ".dat", ".pak",
+        ".mp3", ".wav", ".ogg", ".pcm", ".bnk", ".mp4", ".mov"
+    };
+    std::string lower = name;
+    for (auto &c : lower) c = (char)tolower(c);
+    for (auto ext : exts) {
+        size_t n = strlen(ext);
+        if (lower.size() >= n && lower.compare(lower.size() - n, n, ext) == 0) return true;
+    }
+    return false;
+}
+
+bool pathLooksApp(const std::string &path) {
+    return path.find("/Bundle/Application/") != std::string::npos ||
+           path.find(".app/") != std::string::npos;
+}
+
+} // namespace
+
+// ── 1. dyld 镜像表 ────────────────────────────────────────────────
+static void collectDyldModules(std::vector<PtrChainModule> &out,
+                               std::unordered_set<uint64_t> &seenBase) {
     uint32_t count = _dyld_image_count();
     for (uint32_t i = 0; i < count; i++) {
         const struct mach_header_64 *hdr =
@@ -60,38 +194,140 @@ std::vector<ModuleInfo> collectModules() {
         if (!hdr) continue;
         intptr_t slide = _dyld_get_image_vmaddr_slide(i);
         uint64_t base = (uint64_t)hdr;
-        uint64_t minAddr = UINT64_MAX;
-        uint64_t maxAddr = 0;
+        uint64_t minAddr = 0, maxAddr = 0;
+        if (!imageRange(hdr, slide, &minAddr, &maxAddr)) continue;
+        if (seenBase.count(base)) continue;
+        seenBase.insert(base);
 
-        const uint8_t *p = (const uint8_t *)hdr + sizeof(struct mach_header_64);
-        uint32_t ncmds = hdr->ncmds;
-        for (uint32_t c = 0; c < ncmds; c++) {
-            const struct load_command *lc = (const struct load_command *)p;
-            if (lc->cmd == LC_SEGMENT_64) {
-                const struct segment_command_64 *seg =
-                    (const struct segment_command_64 *)lc;
-                bool isPageZero = (strncmp(seg->segname, "__PAGEZERO", 16) == 0);
-                if (seg->vmsize > 0 && !isPageZero) {
-                    uint64_t s = seg->vmaddr + slide;
-                    uint64_t e = s + seg->vmsize;
-                    if (s < minAddr) minAddr = s;
-                    if (e > maxAddr) maxAddr = e;
+        const char *rawPath = _dyld_get_image_name(i);
+        struct PtrChainModule m;
+        m.path = rawPath ? rawPath : "";
+        m.name = rawPath ? imageBasename(rawPath) : std::string();
+        if (m.name.empty()) m.name = nameFromHeader(hdr, base);
+        m.base = base;
+        m.start = minAddr;
+        m.end = maxAddr;
+        m.isMain = (i == 0);
+        m.isApp = pathLooksApp(m.path);
+        out.push_back(m);
+    }
+}
+
+// 单个区域是否是一个 Mach-O 模块；是则填好名字/路径
+static bool regionModuleAt(uint64_t addr, vm_size_t size, PtrChainModule *outModule) {
+    uint64_t moStart = 0, moEnd = 0;
+    if (!machOAtAddress(addr, &moStart, &moEnd)) return false;
+    if (!proc_regionfilename) return false;
+
+    char path[1024];
+    int n = proc_regionfilename(getpid(), addr, path, sizeof(path));
+    if (n <= 0 || !path[0]) return false;
+
+    std::string nm = imageBasename(path);
+    if (nm.empty() || nameLooksDataFile(nm)) return false;
+
+    outModule->name = nm;
+    outModule->path = std::string(path);
+    outModule->base = addr;
+    outModule->start = addr;
+    outModule->end = addr + size;
+    outModule->isMain = false;
+    outModule->isApp = pathLooksApp(outModule->path);
+    return true;
+}
+
+// ── 2. 区域扫描补齐：只有 vm 映射、没有 dyld 名字/条目的模块 ──────
+static void collectRegionModules(std::vector<PtrChainModule> &out,
+                                 std::unordered_set<uint64_t> &seenBase) {
+    if (!proc_regionfilename) return;
+
+    // 同一个文件可能有多段映射，按名字聚合成一个模块
+    std::map<std::string, PtrChainModule> byName;
+    vm_address_t addr = 0;
+    vm_size_t size = 0;
+    while (true) {
+        vm_region_basic_info_data_64_t info;
+        mach_msg_type_number_t infoCount = VM_REGION_BASIC_INFO_COUNT_64;
+        mach_port_t objectName = MACH_PORT_NULL;
+        size = 0;
+        kern_return_t kr = vm_region_64(mach_task_self(), &addr, &size,
+                                        VM_REGION_BASIC_INFO_64,
+                                        (vm_region_info_t)&info, &infoCount,
+                                        &objectName);
+        if (kr != KERN_SUCCESS || size == 0) break;
+
+        PtrChainModule m;
+        if (regionModuleAt((uint64_t)addr, size, &m)) {
+            auto it = byName.find(m.name);
+            if (it == byName.end()) {
+                byName[m.name] = m;
+            } else {
+                if (m.start < it->second.start) {
+                    it->second.start = m.start;
+                    it->second.base = m.start;
                 }
+                if (m.end > it->second.end) it->second.end = m.end;
             }
-            if (lc->cmdsize == 0) break;
-            p += lc->cmdsize;
         }
-        if (maxAddr > minAddr) {
-            std::string name = imageBasename(_dyld_get_image_name(i));
-            // 所有已加载镜像都参与基址判定，包含 VansonLoader 自身的 dylib：
-            // 用户需要的是「谁指向了这个地址」，插件自己的 dylib 也可能是合法的静态基址。
-            ModuleInfo m;
-            m.start = minAddr;
-            m.end = maxAddr;
-            m.base = base;
-            m.name = name;
-            out.push_back(m);
+        addr += size;
+        if (addr < (vm_address_t)size) break;
+    }
+
+    // 已被 dyld 覆盖（区间重叠或同名）的不重复加入
+    for (auto &kv : byName) {
+        PtrChainModule &rm = kv.second;
+        bool covered = false;
+        for (auto &dm : out) {
+            if (rm.start < dm.end && dm.start < rm.end) { covered = true; break; }
+            if (rm.name == dm.name) { covered = true; break; }
         }
+        if (covered || seenBase.count(rm.base)) continue;
+        seenBase.insert(rm.base);
+        out.push_back(rm);
+    }
+}
+
+// ── 3. 同名去重（主模块固定首位，其余保留最先出现者） ─────────────
+static std::vector<PtrChainModule> dedupModules(std::vector<PtrChainModule> in) {
+    std::vector<PtrChainModule> dedup;
+    std::unordered_set<std::string> names;
+    for (auto &m : in) {
+        if (m.name.empty()) continue;
+        if (m.isMain) { dedup.insert(dedup.begin(), m); names.insert(m.name); continue; }
+        if (names.count(m.name)) continue;
+        names.insert(m.name);
+        dedup.push_back(m);
+    }
+    return dedup;
+}
+
+std::vector<PtrChainModule> enumerateModules() {
+    std::vector<PtrChainModule> out;
+    std::unordered_set<uint64_t> seenBase;
+
+    collectDyldModules(out, seenBase);
+    collectRegionModules(out, seenBase);
+
+    std::sort(out.begin(), out.end(), [](const PtrChainModule &a, const PtrChainModule &b) {
+        if (a.isMain != b.isMain) return a.isMain;
+        if (a.isApp != b.isApp) return a.isApp;
+        return a.base < b.base;
+    });
+
+    return dedupModules(std::move(out));
+}
+
+namespace {
+
+std::vector<ModuleInfo> collectModules() {
+    std::vector<ModuleInfo> out;
+    for (auto &m : enumerateModules()) {
+        ModuleInfo mi;
+        mi.start = m.start;
+        mi.end = m.end;
+        mi.base = m.base;
+        mi.name = m.name;
+        out.push_back(mi);
     }
     return out;
 }

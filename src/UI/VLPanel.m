@@ -156,6 +156,7 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
     [_dimView addGestureRecognizer:dimTap];
     [self addSubview:_dimView];
 
+    self.panelBaseSize = CGSizeMake(w, maxH);
     _bgView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, maxH)];
     _bgView.center = VLCenterOfRect(safeFrame);
     _bgView.backgroundColor = VLPanelBackgroundColor();
@@ -556,7 +557,8 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
             ri.address = addr;
             ri.type = type;
             ri.valueStr = item[@"value"];
-            if (type != VMemDataTypeString && _browserTypeSeg.selectedSegmentIndex != 4) {
+            // Hex / Str 只读，不弹写值框
+            if ([self browserTypeAllowsEdit]) {
                 [self showWriteValueAlert:ri];
             }
         }

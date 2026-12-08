@@ -4,6 +4,7 @@
  */
 
 #import "VLOverlayWindow.h"
+#import <math.h>
 
 #pragma mark - VLOverlayViewController
 
@@ -90,8 +91,57 @@ static UIWindowScene *VLActiveWindowScene(void) {
     return window;
 }
 
+// UIScreen.bounds 永远返回「竖屏归一化」的尺寸，不随界面旋转变化。
+// 直接拿它当窗口 frame，在横屏前台就是竖屏形状的窗口，面板按竖屏算尺寸 → 首次打开偏小。
+static CGSize VLNaturalScreenSize(void) {
+    CGSize s = [UIScreen mainScreen].bounds.size;
+    if (s.width < 1 || s.height < 1) return CGSizeMake(390, 844);
+    return CGSizeMake(MIN(s.width, s.height), MAX(s.width, s.height));
+}
+
+- (CGRect)frameForScene:(UIWindowScene *)scene {
+    CGSize natural = VLNaturalScreenSize();
+    UIInterfaceOrientation orientation = scene.interfaceOrientation;
+    BOOL landscape = UIInterfaceOrientationIsLandscape(orientation);
+    CGSize want = landscape ? CGSizeMake(natural.height, natural.width) : natural;
+    if (orientation == UIInterfaceOrientationUnknown) want = CGSizeZero;
+
+    // 1) 场景里形状和目标一致的窗口（前台 app 窗口 / 场景坐标空间最可信）
+    if (!CGSizeEqualToSize(want, CGSizeZero)) {
+        for (UIWindow *candidate in scene.windows) {
+            if (candidate == self || candidate.hidden || !candidate.rootViewController) continue;
+            CGSize sz = candidate.bounds.size;
+            if (fabs(sz.width - want.width) <= 2 && fabs(sz.height - want.height) <= 2) {
+                return candidate.bounds;
+            }
+        }
+        CGRect spaceBounds = scene.coordinateSpace.bounds;
+        if (!CGRectIsEmpty(spaceBounds) &&
+            fabs(spaceBounds.size.width - want.width) <= 2 &&
+            fabs(spaceBounds.size.height - want.height) <= 2) {
+            return spaceBounds;
+        }
+        // 2) 形状都不对：按当前界面方向直接给出目标尺寸，避免用竖屏尺寸算横屏布局
+        return CGRectMake(0, 0, want.width, want.height);
+    }
+
+    // 3) 方向未知（SpringBoard 启动早期）：取面积最大的可见场景窗口，其次坐标空间
+    CGRect best = CGRectZero;
+    CGFloat bestArea = 0;
+    for (UIWindow *candidate in scene.windows) {
+        if (candidate == self || candidate.hidden || !candidate.rootViewController) continue;
+        if (CGRectIsEmpty(candidate.bounds)) continue;
+        CGFloat area = candidate.bounds.size.width * candidate.bounds.size.height;
+        if (area > bestArea) { bestArea = area; best = candidate.bounds; }
+    }
+    if (!CGRectIsEmpty(best)) return best;
+    CGRect spaceBounds = scene.coordinateSpace.bounds;
+    if (!CGRectIsEmpty(spaceBounds)) return spaceBounds;
+    return CGRectMake(0, 0, natural.width, natural.height);
+}
+
 - (void)attachActiveSceneIfNeeded {
-    CGRect targetFrame = [UIScreen mainScreen].bounds;
+    CGRect targetFrame = CGRectMake(0, 0, VLNaturalScreenSize().width, VLNaturalScreenSize().height);
     if (@available(iOS 13.0, *)) {
         UIWindowScene *scene = VLActiveWindowScene();
         if (scene && self.windowScene != scene) {
@@ -102,18 +152,7 @@ static UIWindowScene *VLActiveWindowScene(void) {
             }
         }
         if (scene) {
-            UIWindow *referenceWindow = nil;
-            for (UIWindow *candidate in scene.windows) {
-                if (candidate == self || candidate.hidden || !candidate.rootViewController) continue;
-                if ([NSStringFromClass(candidate.class) isEqualToString:@"SBHomeScreenWindow"]) {
-                    referenceWindow = candidate;
-                    break;
-                }
-                if (!referenceWindow && candidate.isKeyWindow) {
-                    referenceWindow = candidate;
-                }
-            }
-            targetFrame = referenceWindow ? referenceWindow.bounds : scene.coordinateSpace.bounds;
+            targetFrame = [self frameForScene:scene];
         }
     }
     if (!CGRectIsEmpty(targetFrame)) {
@@ -151,12 +190,24 @@ static UIWindowScene *VLActiveWindowScene(void) {
                                              selector:@selector(windowDidBecomeVisible:)
                                                  name:UIWindowDidBecomeVisibleNotification
                                                object:nil];
+    // 旋转后立刻把自身 frame 归一化到当前界面方向，避免下一次打开面板时用到竖屏尺寸
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(onDeviceOrientationChanged)
+                                                 name:UIDeviceOrientationDidChangeNotification
+                                               object:nil];
 }
 
 - (void)windowDidBecomeVisible:(NSNotification *)notification {
     [self attachActiveSceneIfNeeded];
     self.windowLevel = UIWindowLevelAlert + 100;
     self.hidden = NO;
+}
+
+- (void)onDeviceOrientationChanged {
+    // 通知里的方向可能还没同步到场景，延迟一拍再对齐 frame
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self attachActiveSceneIfNeeded];
+    });
 }
 
 + (void)bringToFront {

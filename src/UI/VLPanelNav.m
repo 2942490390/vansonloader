@@ -18,6 +18,44 @@ static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
     return CGSizeMake(MIN(longSide * 0.94, 560), shortSide * 0.85);
 }
 
+// 当前前台 app 的窗口：横竖屏以它为准，比我们自己窗口的 bounds 可靠
+static UIWindow *VLForegroundAppWindow(void) {
+    if (@available(iOS 13.0, *)) {
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+            if (![scene.session.role isEqualToString:UIWindowSceneSessionRoleApplication]) continue;
+            if (scene.activationState != UISceneActivationStateForegroundActive) continue;
+            for (UIWindow *w in ((UIWindowScene *)scene).windows) {
+                if (w.hidden || w.alpha < 0.01 || !w.rootViewController) continue;
+                if (CGRectIsEmpty(w.bounds)) continue;
+                return w;
+            }
+        }
+    }
+    return nil;
+}
+
+// 显示区域（屏幕坐标系）：前台 app 窗口 → 场景坐标空间 → 按当前方向旋转过的屏幕尺寸
+static CGRect VLDisplayBoundsForCurrentInterface(void) {
+    UIWindow *appWin = VLForegroundAppWindow();
+    if (appWin) return appWin.bounds;
+
+    if (@available(iOS 13.0, *)) {
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+            if (scene.activationState != UISceneActivationStateForegroundActive) continue;
+            CGRect space = ((UIWindowScene *)scene).coordinateSpace.bounds;
+            if (!CGRectIsEmpty(space)) return space;
+        }
+    }
+
+    CGSize nat = [UIScreen mainScreen].bounds.size;
+    nat = CGSizeMake(MIN(nat.width, nat.height), MAX(nat.width, nat.height));
+    UIDeviceOrientation d = [UIDevice currentDevice].orientation;
+    CGSize want = UIDeviceOrientationIsLandscape(d) ? CGSizeMake(nat.height, nat.width) : nat;
+    return CGRectMake(0, 0, want.width, want.height);
+}
+
 @implementation VPanelImpl (Nav)
 
 #pragma mark - NavBar
@@ -336,46 +374,99 @@ static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
 
 #pragma mark - Show/Hide
 
-- (void)showWithAnimation {
-    if (self.superview) self.frame = self.superview.bounds;
-    self.dimView.frame = self.bounds;
-    CGRect safeFrame = VLPanelSafeFrame(self);
+- (void)vl_normalizeWindowGeometry {
+    UIWindow *win = self.window;
+    if (!win) return;
+
+    CGRect target = VLDisplayBoundsForCurrentInterface();
+    if (!CGRectIsEmpty(target) && !CGSizeEqualToSize(win.bounds.size, target.size)) {
+        // 覆盖窗口的形状必须跟当前界面方向一致：横屏时若还是竖屏尺寸，
+        // 面板会按竖屏算出 560×334 再乘 0.66 的竖屏基准缩放，看起来就「小一圈」。
+        win.frame = target;
+        [win layoutIfNeeded];
+    }
+    if (!CGRectEqualToRect(self.frame, win.bounds)) self.frame = win.bounds;
+    if (!CGRectEqualToRect(self.dimView.frame, self.bounds)) self.dimView.frame = self.bounds;
+    // safeAreaInsets 要过一次布局才会从窗口传到面板自身
+    [self layoutIfNeeded];
+}
+
+- (void)vl_updatePortraitBaseScale:(CGRect)safeFrame width:(CGFloat)newW {
     CGFloat safeW = CGRectGetWidth(safeFrame);
     CGFloat safeH = CGRectGetHeight(safeFrame);
-    CGSize panelSize = VLPanelSizeForSafeFrame(safeFrame);
-    CGFloat newW = panelSize.width;
-    CGFloat newH = panelSize.height;
-
-    if (safeW < safeH) {
-        self.portraitBaseScale = (safeW * 0.94) / newW;
-        if (self.portraitBaseScale > 1.0) self.portraitBaseScale = 1.0;
+    if (safeW < safeH && newW > 1) {
+        CGFloat s = (safeW * 0.94) / newW;
+        self.portraitBaseScale = (s > 1.0) ? 1.0 : s;
     } else {
         self.portraitBaseScale = 1.0;
     }
+}
+
+// 按给定基准尺寸重建面板内容；返回 YES 表示确实重建过
+- (BOOL)vl_rebuildForSize:(CGSize)newSize safeFrame:(CGRect)safeFrame {
+    [self vl_updatePortraitBaseScale:safeFrame width:newSize.width];
 
     self.bgView.transform = CGAffineTransformIdentity;
-    CGFloat oldW = self.bgView.frame.size.width;
-    CGFloat oldH = self.bgView.frame.size.height;
-    if (fabs(newW - oldW) > 1 || fabs(newH - oldH) > 1) {
-        self.bgView.frame = CGRectMake(0, 0, newW, newH);
-        self.bgView.center = VLCenterOfRect(safeFrame);
-        [self resetFusionViews];
-        for (UIView *v in self.bgView.subviews) [v removeFromSuperview];
-        [self setupNavBar:newW];
-        CGFloat bodyTop = 44;
-        self.panelBody = [[UIScrollView alloc] initWithFrame:CGRectMake(0, bodyTop, newW, newH - bodyTop)];
-        self.panelBody.showsVerticalScrollIndicator = NO;
-        self.panelBody.bounces = YES;
-        VLLockVerticalScrollView(self.panelBody);
-        [self.bgView addSubview:self.panelBody];
-        [self setupMemoryPage:newW];
-        [self setupToolboxPage:newW];
-        [self setupToolsPage:newW];
-        [self setupAboutPage:newW];
-        [self switchToTab:self.currentTab animated:NO];
-    } else {
-        self.bgView.center = VLCenterOfRect(safeFrame);
+    CGSize oldBase = self.panelBaseSize;
+    BOOL same = (fabs(newSize.width - oldBase.width) <= 1 && fabs(newSize.height - oldBase.height) <= 1);
+
+    self.bgView.frame = CGRectMake(0, 0, newSize.width, newSize.height);
+    self.bgView.center = VLCenterOfRect(safeFrame);
+    if (same) return NO;
+
+    self.panelBaseSize = newSize;
+    [self resetFusionViews];
+    for (UIView *v in self.bgView.subviews) [v removeFromSuperview];
+
+    [self setupNavBar:newSize.width];
+
+    CGFloat bodyTop = 44;
+    self.panelBody = [[UIScrollView alloc] initWithFrame:CGRectMake(0, bodyTop, newSize.width, newSize.height - bodyTop)];
+    self.panelBody.showsVerticalScrollIndicator = NO;
+    self.panelBody.bounces = YES;
+    VLLockVerticalScrollView(self.panelBody);
+    [self.bgView addSubview:self.panelBody];
+
+    [self setupMemoryPage:newSize.width];
+    [self setupToolboxPage:newSize.width];
+    [self setupToolsPage:newSize.width];
+    [self setupAboutPage:newSize.width];
+    [self switchToTab:self.currentTab animated:NO];
+    return YES;
+}
+
+- (CGFloat)vl_currentScaleFactor {
+    CGFloat scale = 1.0;
+    if (self.currentSize == 0) scale = 0.6;
+    else if (self.currentSize == 1) scale = 0.8;
+    return scale * self.portraitBaseScale;
+}
+
+// 首次打开时窗口/安全区的几何量可能还是上一方向的（旋转事务尚未提交），
+// 下一个 runloop 再校一次；尺寸确实变了就静默重建，用户看到的就是正确大小。
+- (void)vl_settleGeometry {
+    if (self.hidden) return;
+    [self vl_normalizeWindowGeometry];
+    CGRect safeFrame = VLPanelSafeFrame(self);
+    CGSize size = VLPanelSizeForSafeFrame(safeFrame);
+
+    if (fabs(size.width - self.panelBaseSize.width) <= 1 &&
+        fabs(size.height - self.panelBaseSize.height) <= 1) {
+        return;
     }
+    [self vl_rebuildForSize:size safeFrame:safeFrame];
+    CGFloat scale = [self vl_currentScaleFactor];
+    [UIView animateWithDuration:0.12 animations:^{
+        self.bgView.transform = CGAffineTransformMakeScale(scale, scale);
+    }];
+}
+
+- (void)showWithAnimation {
+    [self vl_normalizeWindowGeometry];
+
+    CGRect safeFrame = VLPanelSafeFrame(self);
+    CGSize panelSize = VLPanelSizeForSafeFrame(safeFrame);
+    [self vl_rebuildForSize:panelSize safeFrame:safeFrame];
 
     self.hidden = NO;
     self.isFocused = YES;
@@ -383,16 +474,17 @@ static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
     self.bgView.alpha = 0;
     self.dimView.alpha = 0;
 
-    CGFloat scale = 1.0;
-    if (self.currentSize == 0) scale = 0.6;
-    else if (self.currentSize == 1) scale = 0.8;
-    scale *= self.portraitBaseScale;
-
+    CGFloat scale = [self vl_currentScaleFactor];
     [UIView animateWithDuration:0.3 delay:0 usingSpringWithDamping:0.8 initialSpringVelocity:0.5 options:0 animations:^{
         self.bgView.transform = CGAffineTransformMakeScale(scale, scale);
         self.bgView.alpha = 1;
         self.dimView.alpha = 1;
     } completion:nil];
+
+    __weak VPanelImpl *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [weakSelf vl_settleGeometry];
+    });
 }
 
 - (void)hideWithAnimation {
@@ -414,58 +506,23 @@ static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
 - (void)onOrientationChanged {
     if (self.hidden) return;
 
-    if (self.superview) self.frame = self.superview.bounds;
-    self.dimView.frame = self.bounds;
+    [self vl_normalizeWindowGeometry];
+
     CGRect safeFrame = VLPanelSafeFrame(self);
-    CGFloat safeW = CGRectGetWidth(safeFrame);
-    CGFloat safeH = CGRectGetHeight(safeFrame);
     CGSize panelSize = VLPanelSizeForSafeFrame(safeFrame);
-    CGFloat newW = panelSize.width;
-    CGFloat newH = panelSize.height;
+    BOOL rebuilt = [self vl_rebuildForSize:panelSize safeFrame:safeFrame];
 
-    if (safeW < safeH) {
-        self.portraitBaseScale = (safeW * 0.94) / newW;
-        if (self.portraitBaseScale > 1.0) self.portraitBaseScale = 1.0;
+    if (rebuilt) {
+        CGFloat scale = [self vl_currentScaleFactor];
+        self.bgView.transform = CGAffineTransformMakeScale(scale, scale);
     } else {
-        self.portraitBaseScale = 1.0;
-    }
-
-    self.bgView.transform = CGAffineTransformIdentity;
-    CGFloat oldW = self.bgView.frame.size.width;
-    CGFloat oldH = self.bgView.frame.size.height;
-    BOOL needsRebuild = fabs(newW - oldW) >= 1 || fabs(newH - oldH) >= 1;
-    if (!needsRebuild) {
-        self.bgView.center = VLCenterOfRect(safeFrame);
         [self applySize];
-        return;
     }
 
-    self.bgView.frame = CGRectMake(0, 0, newW, newH);
-    self.bgView.center = VLCenterOfRect(safeFrame);
-
-    [self resetFusionViews];
-    for (UIView *v in self.bgView.subviews) [v removeFromSuperview];
-
-    [self setupNavBar:newW];
-
-    CGFloat bodyTop = 44;
-    self.panelBody = [[UIScrollView alloc] initWithFrame:CGRectMake(0, bodyTop, newW, newH - bodyTop)];
-    self.panelBody.showsVerticalScrollIndicator = NO;
-    self.panelBody.bounces = YES;
-    VLLockVerticalScrollView(self.panelBody);
-    [self.bgView addSubview:self.panelBody];
-
-    [self setupMemoryPage:newW];
-    [self setupToolboxPage:newW];
-    [self setupToolsPage:newW];
-    [self setupAboutPage:newW];
-    [self switchToTab:self.currentTab animated:NO];
-
-    CGFloat scale = 1.0;
-    if (self.currentSize == 0) scale = 0.6;
-    else if (self.currentSize == 1) scale = 0.8;
-    scale *= self.portraitBaseScale;
-    self.bgView.transform = CGAffineTransformMakeScale(scale, scale);
+    __weak VPanelImpl *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [weakSelf vl_settleGeometry];
+    });
 }
 
 - (void)resetFusionViews {

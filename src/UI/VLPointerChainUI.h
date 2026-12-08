@@ -61,6 +61,20 @@ typedef NS_ENUM(NSInteger, VLAddressAction) {
 
 #pragma mark - 偏移量计算器
 
+// 硬件断点类型选择（读取/写入/读写）
+@interface VLBpTypeSheet : NSObject
+// type: 0=写入 1=读取 2=读写（与 VLWatchType 数值一致）
++ (void)showForAddress:(uint64_t)address onSelect:(void (^)(NSInteger type))block;
+@end
+
+// 按地址对齐挑选合法的最小 watch 宽度（硬件要求地址按宽度对齐）
+// .mm 里需要 C 链接，否则 ObjC++ 侧会按 C++ 名字修饰去找符号
+#ifdef __cplusplus
+extern "C" size_t VLWatchBytesForAddress(uint64_t address, size_t preferred);
+#else
+size_t VLWatchBytesForAddress(uint64_t address, size_t preferred);
+#endif
+
 @interface VLOffsetCalculatorController : UIViewController
 
 /**
@@ -89,6 +103,10 @@ typedef NS_ENUM(NSInteger, VLAddressAction) {
 @property (nonatomic, copy) void (^onConfirm)(VLPtrChainOptions *options);
 @property (nonatomic, copy) void (^onCancel)(void);
 @property (nonatomic, copy) NSArray<NSString *> *moduleNames;
+// 当前进程主可执行文件的 basename（“主模块”档位）；为空时不展示主模块项
+@property (nonatomic, copy, nullable) NSString *mainModuleName;
+// 扫描范围是否锁定为“主模块”；YES=主模块，NO 时按 selectedModule 区分全部/指定模块
+@property (nonatomic, assign) BOOL selectedMain;
 
 - (instancetype)initWithAddress:(uint64_t)address;
 

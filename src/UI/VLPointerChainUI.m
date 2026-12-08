@@ -4,6 +4,7 @@
  */
 
 #import "VLPointerChainUI.h"
+#import "VLPanel+Internal.h"
 #import "../Utils/VLLocalization.h"
 
 extern UIWindow *GetSafeWindow(void);
@@ -123,6 +124,18 @@ static UIViewController *VLCUITopController(void) {
     [sheet animateIn];
 }
 
+// 以主悬浮窗 bgView 的几何中心为锚点换算到当前弹层坐标系；
+// 拿不到面板时回退到整窗中心，保证永远不会贴边/出窗。
+- (CGPoint)vlCenterInPanel {
+    CGPoint fallback = CGPointMake(self.bounds.size.width / 2, self.bounds.size.height / 2);
+    if (!g_panel || !g_panel.bgView) return fallback;
+    CGPoint center = CGPointMake(g_panel.bgView.bounds.size.width / 2,
+                                 g_panel.bgView.bounds.size.height / 2);
+    CGPoint p = [g_panel.bgView convertPoint:center toView:self];
+    if (!isfinite(p.x) || !isfinite(p.y)) return fallback;
+    return p;
+}
+
 - (void)buildUI {
     self.backgroundColor = [UIColor clearColor];
 
@@ -175,11 +188,15 @@ static UIViewController *VLCUITopController(void) {
     self.cardView.clipsToBounds = YES;
     [self addSubview:self.cardView];
 
-    // 跟随主面板缩放，并贴底居中摆放
+    // 跟随主面板缩放；在主悬浮窗（bgView）内水平+垂直居中，而不是贴到整窗底部
     VLScaleOverlayCard(self.cardView);
-    CGFloat visualH = cardH * VLOverlayVisualScale();
-    self.cardView.center = CGPointMake(self.bounds.size.width / 2,
-                                       self.bounds.size.height - 14 - visualH / 2);
+    CGFloat vs = VLOverlayVisualScale();
+    CGFloat visW = cardW * vs, visH = cardH * vs;
+    CGPoint c = [self vlCenterInPanel];
+    // 面板比卡片还小时（小屏 + S 档），夹到窗口内，避免出屏
+    c.x = MAX(visW / 2 + 8, MIN(self.bounds.size.width - visW / 2 - 8, c.x));
+    c.y = MAX(visH / 2 + 8, MIN(self.bounds.size.height - visH / 2 - 8, c.y));
+    self.cardView.center = c;
 
     UILabel *addrLabel = [[UILabel alloc] initWithFrame:CGRectMake(56, 0, cardW - 112, headerH)];
     addrLabel.text = self.titleText;
@@ -268,6 +285,153 @@ static UIViewController *VLCUITopController(void) {
                                            self.bounds.size.height + self.cardView.bounds.size.height * s / 2);
     } completion:^(BOOL finished) {
         [self removeFromSuperview];
+    }];
+}
+
+@end
+
+#pragma mark - 硬件断点类型
+
+size_t VLWatchBytesForAddress(uint64_t address, size_t preferred) {
+    if (preferred > 8) preferred = 8;
+    if (preferred < 1) preferred = 1;
+    // 硬件 watchpoint 要求地址按宽度对齐，没对齐就降一档
+    while (preferred > 1 && (address % preferred) != 0) preferred >>= 1;
+    return preferred;
+}
+
+@interface VLBpSheetView : UIView
+@property (nonatomic, copy) void (^onSelect)(NSInteger type);
+@property (nonatomic, strong) UIView *cardView;
+@property (nonatomic, strong) UIView *dimView;
+@end
+
+@implementation VLBpSheetView {
+    uint64_t _address;
+}
+
+- (instancetype)initWithFrame:(CGRect)frame address:(uint64_t)address {
+    if (self = [super initWithFrame:frame]) {
+        _address = address;
+        self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        [self build];
+    }
+    return self;
+}
+
+- (void)build {
+    self.backgroundColor = [UIColor clearColor];
+    self.dimView = [[UIView alloc] initWithFrame:self.bounds];
+    self.dimView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.dimView.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
+    [self addSubview:self.dimView];
+    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(dismiss)];
+    [self.dimView addGestureRecognizer:tap];
+
+    CGFloat margin = 16;
+    CGFloat w = MIN(self.bounds.size.width - margin * 2, 430);
+    CGFloat itemH = 44, gap = 8;
+    NSArray *rows = @[VL(@"PtrBp_Read"), VL(@"PtrBp_Write"), VL(@"PtrBp_ReadWrite")];
+    NSArray *types = @[ @1, @0, @2 ];   // 读=1 写=0 读写=2，与 VLWatchType 数值一致
+    NSArray *colors = @[VLCUIGreen(), VLCUIOrange(), VLCUIBlue()];
+
+    CGFloat titleH = 30, subH = 22, pad = 12;
+    CGFloat cardH = pad + titleH + subH + gap + itemH * 3 + gap * 2 + itemH + pad;
+    self.cardView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, cardH)];
+    self.cardView.backgroundColor = [UIColor colorWithRed:0.09 green:0.10 blue:0.12 alpha:0.97];
+    self.cardView.layer.cornerRadius = 16;
+    self.cardView.layer.borderWidth = 0.8;
+    self.cardView.layer.borderColor = VLCUIStroke().CGColor;
+    self.cardView.clipsToBounds = YES;
+    [self addSubview:self.cardView];
+    VLScaleOverlayCard(self.cardView);
+    CGPoint c = CGPointMake(self.bounds.size.width / 2, self.bounds.size.height / 2);
+    if (g_panel && g_panel.bgView) {
+        CGPoint pc = CGPointMake(g_panel.bgView.bounds.size.width / 2,
+                                 g_panel.bgView.bounds.size.height / 2);
+        c = [g_panel.bgView convertPoint:pc toView:self];
+    }
+    self.cardView.center = c;
+
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(0, pad, w, titleH)];
+    title.text = VL(@"PtrBp_Title");
+    title.font = [UIFont boldSystemFontOfSize:16];
+    title.textColor = [UIColor whiteColor];
+    title.textAlignment = NSTextAlignmentCenter;
+    [self.cardView addSubview:title];
+
+    UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(10, pad + titleH, w - 20, subH)];
+    sub.text = [NSString stringWithFormat:VL(@"PtrBp_Subtitle"),
+                [NSString stringWithFormat:@"0x%llX", (unsigned long long)_address]];
+    sub.font = [UIFont systemFontOfSize:11.5];
+    sub.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.55];
+    sub.textAlignment = NSTextAlignmentCenter;
+    sub.adjustsFontSizeToFitWidth = YES;
+    sub.minimumScaleFactor = 0.8;
+    [self.cardView addSubview:sub];
+
+    CGFloat y = pad + titleH + subH + gap;
+    for (NSInteger i = 0; i < (NSInteger)rows.count; i++) {
+        UIButton *btn = [UIButton buttonWithType:UIButtonTypeCustom];
+        btn.frame = CGRectMake(pad, y, w - pad * 2, itemH);
+        btn.tag = [types[i] integerValue];
+        btn.backgroundColor = [VLCUISurface() colorWithAlphaComponent:0.9];
+        btn.layer.cornerRadius = 10;
+        btn.layer.borderWidth = 0.6;
+        btn.layer.borderColor = [[UIColor whiteColor] colorWithAlphaComponent:0.08].CGColor;
+        [btn setTitle:rows[i] forState:UIControlStateNormal];
+        [btn setTitleColor:colors[i] forState:UIControlStateNormal];
+        btn.titleLabel.font = [UIFont boldSystemFontOfSize:14.5];
+        [btn addTarget:self action:@selector(onPick:) forControlEvents:UIControlEventTouchUpInside];
+        [self.cardView addSubview:btn];
+        y += itemH + gap;
+    }
+
+    UIButton *cancel = [UIButton buttonWithType:UIButtonTypeCustom];
+    cancel.frame = CGRectMake(pad, y, w - pad * 2, itemH);
+    cancel.backgroundColor = [UIColor colorWithWhite:1 alpha:0.05];
+    cancel.layer.cornerRadius = 10;
+    [cancel setTitle:VL(@"Alert_Cancel") forState:UIControlStateNormal];
+    [cancel setTitleColor:[[UIColor whiteColor] colorWithAlphaComponent:0.75] forState:UIControlStateNormal];
+    cancel.titleLabel.font = [UIFont boldSystemFontOfSize:14];
+    [cancel addTarget:self action:@selector(dismiss) forControlEvents:UIControlEventTouchUpInside];
+    [self.cardView addSubview:cancel];
+}
+
+- (void)onPick:(UIButton *)sender {
+    NSInteger type = sender.tag;
+    void (^cb)(NSInteger) = self.onSelect;
+    [UIView animateWithDuration:0.15 animations:^{
+        self.dimView.alpha = 0;
+        self.cardView.alpha = 0;
+    } completion:^(BOOL f) {
+        [self removeFromSuperview];
+        if (cb) cb(type);
+    }];
+}
+
+- (void)dismiss {
+    [UIView animateWithDuration:0.15 animations:^{
+        self.dimView.alpha = 0;
+        self.cardView.alpha = 0;
+    } completion:^(BOOL f) { [self removeFromSuperview]; }];
+}
+
+@end
+
+@implementation VLBpTypeSheet
+
++ (void)showForAddress:(uint64_t)address onSelect:(void (^)(NSInteger))block {
+    UIWindow *window = GetSafeWindow();
+    if (!window) return;
+    VLBpSheetView *sheet = [[VLBpSheetView alloc] initWithFrame:window.bounds address:address];
+    sheet.onSelect = block;
+    sheet.dimView.alpha = 0;
+    sheet.cardView.alpha = 0;
+    [window addSubview:sheet];
+    [UIView animateWithDuration:0.18 animations:^{
+        sheet.dimView.alpha = 1;
+        sheet.cardView.alpha = 1;
     }];
 }
 
@@ -844,6 +1008,7 @@ static NSString *VLFormatSignedHex(int64_t v) {
     NSInteger saveIdx = self.saveSeg.selectedSegmentIndex;
     BOOL advancedOpen = self.advancedOpen;
     NSString *module = self.selectedModule;
+    BOOL wasMain = self.selectedMain;
 
     [self.view endEditing:YES];
     for (UIView *v in [self.view.subviews copy]) [v removeFromSuperview];
@@ -858,7 +1023,11 @@ static NSString *VLFormatSignedHex(int64_t v) {
         NSString *t = [NSString stringWithFormat:@"%@ · %ld", VL(@"PtrCfg_Custom"), (long)self.customMaxChains];
         [self.customSaveButton setTitle:t forState:UIControlStateNormal];
     }
-    if (module.length) [self.rangeButton setTitle:module forState:UIControlStateNormal];
+    if (wasMain && self.mainModuleName.length) {
+        [self.rangeButton setTitle:self.mainModuleName forState:UIControlStateNormal];
+    } else if (module.length) {
+        [self.rangeButton setTitle:module forState:UIControlStateNormal];
+    }
     [self updateHints];
     if (!advancedOpen) {
         self.advancedOpen = YES;
@@ -1168,8 +1337,16 @@ static NSString *VLFormatSignedHex(int64_t v) {
     self.saveHint.textColor = c;
     self.saveSeg.selectedSegmentTintColor = c;
 
-    self.rangeHint.text = VL(@"PtrCfg_RangeHint");
-    self.rangeHint.textColor = VLCUIOrange();
+    if (self.selectedMain) {
+        self.rangeHint.text = VL(@"PtrCfg_RangeMainHint");
+        self.rangeHint.textColor = VLCUIGreen();
+    } else if (self.selectedModule.length) {
+        self.rangeHint.text = VL(@"PtrCfg_RangeModuleHint");
+        self.rangeHint.textColor = VLCUITeal();
+    } else {
+        self.rangeHint.text = VL(@"PtrCfg_RangeHint");
+        self.rangeHint.textColor = VLCUIOrange();
+    }
 }
 
 #pragma mark 自定义保存数 / 扫描范围
@@ -1201,16 +1378,32 @@ static NSString *VLFormatSignedHex(int64_t v) {
                                                                message:nil
                                                         preferredStyle:UIAlertControllerStyleActionSheet];
     __weak __typeof__(self) weakSelf = self;
+    // 档位一：全部内存模块
     [ac addAction:[UIAlertAction actionWithTitle:VL(@"PtrCfg_RangeAll") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        weakSelf.selectedMain = NO;
         weakSelf.selectedModule = nil;
         [weakSelf.rangeButton setTitle:VL(@"PtrCfg_RangeAll") forState:UIControlStateNormal];
+        [weakSelf updateHints];
     }]];
-    NSInteger limit = MIN((NSInteger)self.moduleNames.count, 40);
+    // 档位二：主模块（当前进程主可执行文件）
+    if (self.mainModuleName.length) {
+        [ac addAction:[UIAlertAction actionWithTitle:self.mainModuleName style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            weakSelf.selectedMain = YES;
+            weakSelf.selectedModule = nil;
+            [weakSelf.rangeButton setTitle:weakSelf.mainModuleName forState:UIControlStateNormal];
+            [weakSelf updateHints];
+        }]];
+    }
+    // 档位三：指定模块（除主模块、全部内存模块之外的其他镜像）
+    NSInteger limit = MIN((NSInteger)self.moduleNames.count, 500);
     for (NSInteger i = 0; i < limit; i++) {
         NSString *name = self.moduleNames[i];
+        if (self.mainModuleName.length && [name isEqualToString:self.mainModuleName]) continue;
         [ac addAction:[UIAlertAction actionWithTitle:name style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            weakSelf.selectedMain = NO;
             weakSelf.selectedModule = name;
             [weakSelf.rangeButton setTitle:name forState:UIControlStateNormal];
+            [weakSelf updateHints];
         }]];
     }
     [ac addAction:[UIAlertAction actionWithTitle:VL(@"PtrCfg_Close") style:UIAlertActionStyleCancel handler:nil]];
@@ -1269,7 +1462,7 @@ static NSString *VLFormatSignedHex(int64_t v) {
     options.nodesPerLevel = nodes;
     options.deepScan = (self.modeSeg.selectedSegmentIndex == 1);
     options.maxChains = maxChains;
-    options.moduleName = self.selectedModule;
+    options.moduleName = self.selectedMain ? self.mainModuleName : self.selectedModule;
 
     void (^cb)(VLPtrChainOptions *) = self.onConfirm;
     [self dismissViewControllerAnimated:YES completion:^{

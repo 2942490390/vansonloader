@@ -68,6 +68,19 @@ static inline uint64_t regionEnd(uint64_t start, uint64_t size) {
     return end < start ? UINT64_MAX : end;
 }
 
+// 无符号类型必须按无符号比较，否则 U8 的 200 会被当成 -56、U32 的大数会被当成负数
+static inline bool isUnsignedMemType(MemDataType t) {
+    return t == MemDataType::UInt8 || t == MemDataType::UInt16 ||
+           t == MemDataType::UInt32 || t == MemDataType::UInt64 ||
+           t == MemDataType::UIntAuto;
+}
+
+
+static inline uint64_t targetBitsForWidth(uint64_t bits, size_t sz) {
+    if (sz >= 8) return bits;
+    return bits & ((1ULL << (sz * 8)) - 1);
+}
+
 // Numeric width and candidate alignment are independent. Packed 64-bit
 // integers may start at any byte, including the last bytes of a scan chunk.
 static inline size_t scanStepForType(MemDataType type) {
@@ -79,6 +92,24 @@ template <typename T> static inline T loadUnaligned(const void* ptr) {
     T value;
     memcpy(&value, ptr, sizeof(value));
     return value;
+}
+
+static inline uint64_t loadUnsignedWidth(const uint8_t *p, size_t sz) {
+    switch (sz) {
+        case 1: return loadUnaligned<uint8_t>(p);
+        case 2: return loadUnaligned<uint16_t>(p);
+        case 4: return loadUnaligned<uint32_t>(p);
+        default: return loadUnaligned<uint64_t>(p);
+    }
+}
+
+static inline int64_t loadSignedWidth(const uint8_t *p, size_t sz) {
+    switch (sz) {
+        case 1: return loadUnaligned<int8_t>(p);
+        case 2: return loadUnaligned<int16_t>(p);
+        case 4: return loadUnaligned<int32_t>(p);
+        default: return loadUnaligned<int64_t>(p);
+    }
 }
 
 struct ExcludedRange {
@@ -1106,24 +1137,38 @@ std::vector<ScanResult> MemCore::nextScan(MemDataType type, const std::string& v
                 else if (searchMode == 6) match = (fabs(newVal - oldVal) < floatTolerance);
                 else match = (fabs(newVal - targetDouble) < floatTolerance);
             } else {
-                int64_t oldV = 0, newV = 0, targetV = 0;
-                switch (actualSize) {
-                    case 1: oldV = (int8_t)raw.value; newV = *(int8_t*)buf; targetV = targetI8; break;
-                    case 2: oldV = (int16_t)raw.value; newV = *(int16_t*)buf; targetV = targetI16; break;
-                    case 8: oldV = (int64_t)raw.value; newV = *(int64_t*)buf; targetV = targetI64; break;
-                    default: oldV = (int32_t)raw.value; newV = *(int32_t*)buf; targetV = targetI32; break;
-                }
-                if (searchMode == 0) match = (newV < oldV);
-                else if (searchMode == 1) match = (newV > oldV);
-                else if (searchMode == 3) match = (newV == oldV + targetV);
-                else if (searchMode == 4) match = (newV == oldV - targetV);
-                else if (searchMode == 5) match = (newV != oldV);
-                else if (searchMode == 6) match = (newV == oldV);
-                else {
-                    match = (newV == targetV);
-                    // Int64 高位剥离处理（用于指针搜索）
-                    if (!match && storedType == MemDataType::Int64) {
-                        match = ((newV & 0xFFFFFFFFFFFF) == (targetV & 0xFFFFFFFFFFFF));
+                uint64_t oldBits = targetBitsForWidth(raw.value, actualSize);
+                uint64_t newBits = targetBitsForWidth(loadUnsignedWidth(buf, actualSize), actualSize);
+                uint64_t tgtBits = targetBitsForWidth((actualSize == 1) ? (uint64_t)(uint8_t)targetI8 :
+                                                     (actualSize == 2) ? (uint64_t)(uint16_t)targetI16 :
+                                                     (actualSize == 8) ? (uint64_t)targetI64 :
+                                                                          (uint64_t)(uint32_t)targetI32,
+                                                     actualSize);
+                if (isUnsignedMemType(storedType)) {
+                    if (searchMode == 0) match = (newBits < oldBits);
+                    else if (searchMode == 1) match = (newBits > oldBits);
+                    else if (searchMode == 3) match = (newBits == targetBitsForWidth(oldBits + tgtBits, actualSize));
+                    else if (searchMode == 4) match = (newBits == targetBitsForWidth(oldBits - tgtBits, actualSize));
+                    else if (searchMode == 5) match = (newBits != oldBits);
+                    else if (searchMode == 6) match = (newBits == oldBits);
+                    else match = (newBits == tgtBits);
+                } else {
+                    int64_t oldV = loadSignedWidth((const uint8_t*)&raw.value, actualSize);
+                    int64_t newV = loadSignedWidth(buf, actualSize);
+                    int64_t targetV = (actualSize == 1) ? targetI8 : (actualSize == 2) ? targetI16
+                                   : (actualSize == 8) ? targetI64 : targetI32;
+                    if (searchMode == 0) match = (newV < oldV);
+                    else if (searchMode == 1) match = (newV > oldV);
+                    else if (searchMode == 3) match = (newV == oldV + targetV);
+                    else if (searchMode == 4) match = (newV == oldV - targetV);
+                    else if (searchMode == 5) match = (newV != oldV);
+                    else if (searchMode == 6) match = (newV == oldV);
+                    else {
+                        match = (newV == targetV);
+                        // Int64 高位剥离处理（用于指针搜索）
+                        if (!match && storedType == MemDataType::Int64) {
+                            match = ((newV & 0xFFFFFFFFFFFF) == (targetV & 0xFFFFFFFFFFFF));
+                        }
                     }
                 }
             }
@@ -1318,18 +1363,26 @@ size_t MemCore::filterResults(FilterMode mode, MemDataType type,
         if (mach_vm_read_overwrite(_task, item.address, dataSize,
                                    (mach_vm_address_t)buf, &rSz) != KERN_SUCCESS) continue;
         
-        double currentVal = 0;
-        if (type == MemDataType::Float) currentVal = *(float*)buf;
-        else if (type == MemDataType::Double) currentVal = *(double*)buf;
-        else if (dataSize == 1) currentVal = *(int8_t*)buf;
-        else if (dataSize == 2) currentVal = *(int16_t*)buf;
-        else if (dataSize == 8) currentVal = *(int64_t*)buf;
-        else currentVal = *(int32_t*)buf;
-        
         bool keep = false;
-        if (mode == FilterMode::Less) keep = (currentVal < t1);
-        else if (mode == FilterMode::Greater) keep = (currentVal > t1);
-        else if (mode == FilterMode::Between) keep = (currentVal >= t1 && currentVal <= t2);
+        if (type == MemDataType::Float || type == MemDataType::Double) {
+            double currentVal = (type == MemDataType::Float) ? (double)*(float*)buf : *(double*)buf;
+            if (mode == FilterMode::Less) keep = (currentVal < t1);
+            else if (mode == FilterMode::Greater) keep = (currentVal > t1);
+            else if (mode == FilterMode::Between) keep = (currentVal >= t1 && currentVal <= t2);
+        } else if (isUnsignedMemType(type)) {
+            // 无符号：用整数比较，避免 double 在 U64 大数上丢精度、在 U8 200 上被当负数
+            uint64_t cur = loadUnsignedWidth(buf, dataSize);
+            uint64_t lo = (t1 <= 0) ? 0 : (uint64_t)t1;
+            uint64_t hi = (t2 <= 0) ? 0 : (uint64_t)t2;
+            if (mode == FilterMode::Less) keep = (cur < lo);
+            else if (mode == FilterMode::Greater) keep = (cur > lo);
+            else if (mode == FilterMode::Between) keep = (cur >= lo && cur <= hi);
+        } else {
+            int64_t currentVal = loadSignedWidth(buf, dataSize);
+            if (mode == FilterMode::Less) keep = (currentVal < (int64_t)t1);
+            else if (mode == FilterMode::Greater) keep = (currentVal > (int64_t)t1);
+            else if (mode == FilterMode::Between) keep = (currentVal >= (int64_t)t1 && currentVal <= (int64_t)t2);
+        }
         
         if (keep) {
             fwrite(&item, sizeof(RawResult), 1, fDst);

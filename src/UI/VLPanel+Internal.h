@@ -139,6 +139,8 @@ static inline UIColor *VLStrokeColor(void) {
 @property (nonatomic, assign) VLMainTab currentTab;
 @property (nonatomic, assign) NSInteger currentSize;
 @property (nonatomic, assign) CGFloat portraitBaseScale;
+// bgView 未缩放的基准尺寸（frame 会带上 S/M/L + 竖屏 base 的 transform，不能用来比较）
+@property (nonatomic, assign) CGSize panelBaseSize;
 
 // 拖动和焦点
 @property (nonatomic, assign) BOOL isFocused;
@@ -215,6 +217,9 @@ static inline UIColor *VLStrokeColor(void) {
 @property (nonatomic, strong) UITableView *browserTable;
 @property (nonatomic, strong) UITextField *browserAddrField;
 @property (nonatomic, strong) UISegmentedControl *browserTypeSeg;
+@property (nonatomic, strong) UIScrollView *browserTypeScroll;
+@property (nonatomic, strong) UIButton *browserTypePrevBtn;
+@property (nonatomic, strong) UIButton *browserTypeNextBtn;
 @property (nonatomic, strong) NSMutableArray<NSMutableDictionary *> *browserMemoryData;
 @property (nonatomic, strong) NSMutableDictionary *browserLockedItems;
 @property (nonatomic, assign) uint64_t browserTargetAddr;
@@ -321,6 +326,8 @@ static inline UIColor *VLStrokeColor(void) {
 - (void)stopBrowserRefreshTimer;
 - (VMemDataType)browserCurrentType;
 - (void)browserUpdateTypeSize;
+// 当前数据类型是否可编辑（Hex / Str 只读）
+- (BOOL)browserTypeAllowsEdit;
 - (void)navigateBrowserToAddress:(uint64_t)addr;
 - (void)exitBrowserMultiSelectMode;
 - (void)selectAllVisibleBrowserRows;

@@ -186,8 +186,8 @@ bool MemEngine::readVal(uint64_t addr, DataType type, char* out, size_t outLen) 
         case DT_U16: snprintf(out, outLen, "%u", *(uint16_t*)buf); break;
         case DT_U32: snprintf(out, outLen, "%u", *(uint32_t*)buf); break;
         case DT_U64: snprintf(out, outLen, "%llu", *(uint64_t*)buf); break;
-        case DT_F32: snprintf(out, outLen, "%.2f", *(float*)buf); break;
-        case DT_F64: snprintf(out, outLen, "%.2lf", *(double*)buf); break;
+        case DT_F32: snprintf(out, outLen, "%.9g", *(float*)buf); break;
+        case DT_F64: snprintf(out, outLen, "%.17g", *(double*)buf); break;
     }
     return true;
 }

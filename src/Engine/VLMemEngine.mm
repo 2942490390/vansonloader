@@ -6,27 +6,72 @@
 #import "VLMemEngine.h"
 #import "../Core/VLMemCore.hpp"
 #import <mach-o/dyld.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+// 浮点显示：先按「能看清」的有效位数排版，再回读校验，
+// 若回读与原值不一致则提升到能精确往返的位数。
+// float 最短可靠是 7 位有效数字，最坏需 9 位；double 是 15/17。
+static NSString *VLFormatFloatValue(float v) {
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%.7g", v);
+    float back = (float)strtod(buf, NULL);
+    if (back != v) snprintf(buf, sizeof(buf), "%.9g", v);
+    return [NSString stringWithUTF8String:buf];
+}
+
+static NSString *VLFormatDoubleValue(double v) {
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%.15g", v);
+    double back = strtod(buf, NULL);
+    if (back != v) snprintf(buf, sizeof(buf), "%.17g", v);
+    return [NSString stringWithUTF8String:buf];
+}
 #include <memory>
 #include <cmath>
 
-static const NSUInteger VL_VISIBLE_STRING_MAX_LEN = 256;
 
-static BOOL VLIsVisibleStringByte(uint8_t b) {
-    return (b >= 0x20 && b <= 0x7E) || b >= 0xC0;
+// 判断一个 UTF-8 多字节序列是否合法，返回该字符占用的字节数，0 表示不合法。
+// 旧实现只允许 0x20-0x7E 和 >= 0xC0，把 0x80-0xBF 的续字节当成不可见，
+// 于是任何中文/emoji 字符串都会在第一个续字节处被截断成空串（"str:" 后面一片空白）。
+static NSUInteger VLUTF8SequenceLength(const uint8_t *b, NSUInteger avail) {
+    if (avail == 0) return 0;
+    uint8_t c = b[0];
+    if (c < 0x80) return 1;
+    NSUInteger need = 0;
+    if (c >= 0xC2 && c <= 0xDF) need = 1;
+    else if (c >= 0xE0 && c <= 0xEF) need = 2;
+    else if (c >= 0xF0 && c <= 0xF4) need = 3;
+    else return 0;                       // 0x80-0xBF 孤立续字节 / 0xC0 0xC1 / 0xF5+ 非法
+    if (avail < need + 1) return 0;
+    for (NSUInteger i = 1; i <= need; i++) {
+        if ((b[i] & 0xC0) != 0x80) return 0;
+    }
+    // 拒绝过长编码与 UTF-16 代理区
+    if (c == 0xE0 && b[1] < 0xA0) return 0;
+    if (c == 0xED && b[1] >= 0xA0) return 0;
+    if (c == 0xF0 && b[1] < 0x90) return 0;
+    if (c == 0xF4 && b[1] > 0x8F) return 0;
+    return need + 1;
 }
 
 static NSString *VLStringFromVisibleBytes(const uint8_t *bytes, NSUInteger length) {
     if (!bytes || length == 0) return @"";
-
     NSUInteger len = 0;
-    while (len < length && len < VL_VISIBLE_STRING_MAX_LEN) {
-        if (bytes[len] == '\0') break;
-        if (!VLIsVisibleStringByte(bytes[len])) break;
-        len++;
+    while (len < length) {
+        uint8_t b = bytes[len];
+        if (b == 0) break;                 // \0 结束
+        if (b < 0x20 || b == 0x7F) break;  // 控制字符结束
+        if (b < 0x80) { len += 1; continue; }
+        NSUInteger n = VLUTF8SequenceLength(bytes + len, length - len);
+        if (n == 0) break;
+        len += n;
     }
     if (len == 0) return @"";
-
     NSString *str = [[NSString alloc] initWithBytes:bytes length:len encoding:NSUTF8StringEncoding];
+    if (!str) {   // 极端情况兜底，至少不要把内容吞掉
+        str = [[NSString alloc] initWithBytes:bytes length:len encoding:NSISOLatin1StringEncoding];
+    }
     return str ?: @"";
 }
 
@@ -358,13 +403,7 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
     
     size_t sz = vcore::getSizeForType(cppItem.type);
     if (cppItem.type == vcore::MemDataType::String) {
-        uint8_t strBuf[VL_VISIBLE_STRING_MAX_LEN] = {0};
-        size_t readLen = VL_VISIBLE_STRING_MAX_LEN;
-        if (_core->readMem(cppItem.address, strBuf, readLen)) {
-            item.valueStr = VLStringFromVisibleBytes(strBuf, readLen);
-        } else {
-            item.valueStr = @"(Err)";
-        }
+        item.valueStr = [self vl_readStringAt:cppItem.address];
         item.prevValue = @(0);
     } else if (vcore::isFloatType(cppItem.type)) {
         uint8_t valueBuf[8] = {0};
@@ -380,7 +419,8 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
             memcpy(&val, valueBuf, 8);
         }
         item.prevValue = @(val);
-        item.valueStr = [NSString stringWithFormat:@"%.4f", val];
+        item.valueStr = (sz == 4) ? VLFormatFloatValue((float)val)
+                                  : VLFormatDoubleValue(val);
     } else {
         uint8_t valueBuf[8] = {0};
         if (!_core->readMem(cppItem.address, valueBuf, sz)) {
@@ -718,6 +758,26 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
     }
 }
 
+#pragma mark - 字符串读取
+
+// 从地址读一段字符串：256 字节整段失败（跨到未映射页）时逐级缩小，
+// 避免只因为尾部几字节不可读就把整条结果显示成 (Err) 或空。
+- (NSString *)vl_readStringAt:(uint64_t)address {
+    if (address < 0x10000) return @"(Null)";
+    static const size_t sizes[] = {256, 128, 72, 48, 32, 24, 16, 8, 4};
+    uint8_t buf[256];
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+        size_t n = sizes[i];
+        if (n > sizeof(buf)) continue;
+        memset(buf, 0, n);
+        if (_core->readMem(address, buf, n)) {
+            NSString *str = VLStringFromVisibleBytes(buf, n);
+            if (str.length > 0) return str;
+        }
+    }
+    return @"";
+}
+
 #pragma mark - 内存读写
 
 - (NSString *)readAddress:(uint64_t)address type:(VMemDataType)type {
@@ -737,15 +797,10 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
         case VMemDataTypeU32: return [NSString stringWithFormat:@"%u", *(uint32_t*)buf];
         case VMemDataTypeI64: return [NSString stringWithFormat:@"%lld", *(int64_t*)buf];
         case VMemDataTypeU64: return [NSString stringWithFormat:@"%llu", *(uint64_t*)buf];
-        case VMemDataTypeF32: return [NSString stringWithFormat:@"%.4f", *(float*)buf];
-        case VMemDataTypeF64: return [NSString stringWithFormat:@"%.4lf", *(double*)buf];
-        case VMemDataTypeString: {
-            uint8_t strBuf[VL_VISIBLE_STRING_MAX_LEN] = {0};
-            if (_core->readMem(address, strBuf, VL_VISIBLE_STRING_MAX_LEN)) {
-                return VLStringFromVisibleBytes(strBuf, VL_VISIBLE_STRING_MAX_LEN);
-            }
-            return @"(Err)";
-        }
+        case VMemDataTypeF32: return VLFormatFloatValue(*(float*)buf);
+        case VMemDataTypeF64: return VLFormatDoubleValue(*(double*)buf);
+        case VMemDataTypeString:
+            return [self vl_readStringAt:address];
         default: return @"?";
     }
 }

@@ -8,6 +8,43 @@
 
 #import <mach-o/dyld.h>
 
+#pragma mark - 指针有效性
+
+// 读一个 64 位值并判断它是不是「可用的用户态指针」。
+// iOS 用户态地址在 arm64 上必须落在 0x0000_0000_0000_1000 ~ 0x0000_FFFF_FFFF_FFFF；
+// 0xBDE4BDA5E5A0BDE4 这类高位非零的值不可能是指针（实际是内存里的 UTF-8 文本字节）。
+// arm64e 的指针可能带 PAC 签名或 TBI 标志，尝试剥离后再判定。
+static BOOL VLProbeUserAddress(uint64_t addr) {
+    if (addr < 0x1000 || addr > 0x0000FFFFFFFFFFFFULL) return NO;
+    NSData *probe = [[VModEngine shared] readMemory:addr length:8];
+    return probe.length >= 8;
+}
+
+static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripped) {
+    if (outStripped) *outStripped = NO;
+    if (raw == 0) return NO;
+
+    if (VLProbeUserAddress(raw)) {
+        if (outPtr) *outPtr = raw;
+        return YES;
+    }
+    // 剥离 TBI（高 8 位标志）后再试
+    uint64_t tbi = raw & 0x00FFFFFFFFFFFFFFULL;
+    if (tbi != raw && VLProbeUserAddress(tbi)) {
+        if (outPtr) *outPtr = tbi;
+        if (outStripped) *outStripped = YES;
+        return YES;
+    }
+    // 剥离 PAC（高 16 位签名）后再试
+    uint64_t pac = raw & 0x0000FFFFFFFFFFFFULL;
+    if (pac != raw && VLProbeUserAddress(pac)) {
+        if (outPtr) *outPtr = pac;
+        if (outStripped) *outStripped = YES;
+        return YES;
+    }
+    return NO;
+}
+
 @implementation VPanelImpl (PtrChain)
 
 #pragma mark - 安装
@@ -139,12 +176,26 @@
             [self navigateBrowserToAddress:addr];
             break;
         case VLAddressActionJumpPointer: {
-            uint64_t ptr = 0;
+            uint64_t raw = 0;
             NSData *data = [[VModEngine shared] readMemory:addr length:8];
-            if (data.length >= 8) memcpy(&ptr, data.bytes, 8);
-            if (ptr < 0x1000) {
+            if (data.length < 8) {
                 showToast(VL(@"PtrMenu_JumpFailed"));
                 break;
+            }
+            memcpy(&raw, data.bytes, 8);
+
+            uint64_t ptr = 0;
+            BOOL stripped = NO;
+            if (!VLResolveUserPointer(raw, &ptr, &stripped)) {
+                // 存的是文本/浮点/已释放内存，不是指针，不跳
+                showToast([NSString stringWithFormat:VL(@"PtrMenu_JumpInvalid"),
+                           [NSString stringWithFormat:@"0x%llX", (unsigned long long)raw]]);
+                break;
+            }
+            if (stripped) {
+                showToast([NSString stringWithFormat:VL(@"PtrMenu_JumpPac"),
+                           [NSString stringWithFormat:@"0x%llX", (unsigned long long)raw],
+                           [NSString stringWithFormat:@"0x%llX", (unsigned long long)ptr]]);
             }
             [self navigateBrowserToAddress:ptr];
             break;
@@ -154,8 +205,29 @@
                 showToast(VL(@"PtrMenu_BpUnavailable"));
                 break;
             }
-            int slot = [[VLDebugEngine shared] addWatchpoint:addr type:VLWatchTypeWrite size:VLWatchSizeByte8];
-            showToast(slot >= 0 ? VL(@"PtrMenu_BpAdded") : VL(@"PtrMenu_BpUnavailable"));
+            // 硬件 watchpoint 的宽度受地址对齐限制，先按浏览页当前类型取宽度，再按对齐收敛
+            size_t bytes = VLWatchBytesForAddress(addr, self.browserTypeSize ?: 4);
+            VLWatchSize size = VLWatchSizeByte4;
+            if (bytes == 1) size = VLWatchSizeByte1;
+            else if (bytes == 2) size = VLWatchSizeByte2;
+            else if (bytes == 8) size = VLWatchSizeByte8;
+
+            __weak __typeof__(self) weakSelf = self;
+            uint64_t bpAddr = addr;
+            [VLBpTypeSheet showForAddress:addr onSelect:^(NSInteger type) {
+                VLDebugEngine *engine = [VLDebugEngine shared];
+                if (engine.activeCount >= engine.maxSlots) {
+                    showToast(VL(@"Watch_Err_MaxSlots"));
+                    return;
+                }
+                int slot = [engine addWatchpoint:bpAddr type:(VLWatchType)type size:size];
+                if (slot >= 0) {
+                    showToast([NSString stringWithFormat:@"%@ 0x%llX [%d]", VL(@"Watch_Added"), bpAddr, slot]);
+                    [weakSelf jumpToWatchTab];
+                } else {
+                    showToast(VL(@"Watch_Err_AddFailed"));
+                }
+            }];
             break;
         }
         case VLAddressActionSignature:
@@ -168,6 +240,18 @@
             [self showDisassemblyForAddress:addr];
             break;
     }
+}
+
+// 添加断点后直接切到「监控」页，用户能立刻看到槽位和命中记录
+- (void)jumpToWatchTab {
+    self.currentSubTab = VLToolboxSubWatch;
+    [self switchToTab:VLMainTabToolbox animated:YES];
+    [self updateSubTabHighlight];
+    self.tbTable.hidden = YES;
+    self.browserFusionView.hidden = YES;
+    [self showWatchFusionView];
+    [self rebuildTbBottomButtons];
+    [self.watchSlotTable reloadData];
 }
 
 - (void)showOffsetCalculatorForAddress:(uint64_t)addr item:(VModItem *)item {
@@ -260,16 +344,30 @@
     VLSetOverlayScale([self vlOverlayScale]);
     VLPtrChainConfigController *vc = [[VLPtrChainConfigController alloc] initWithAddress:addr];
 
+    // 模块列表与引擎用同一套枚举（dyld 镜像表 + vm_region/proc_regionfilename），
+    // 避免「引擎能当基址、界面却选不到」的错位。
+    std::vector<vcore::PtrChainModule> mods = vcore::enumerateModules();
     NSMutableArray<NSString *> *modules = [NSMutableArray array];
-    uint32_t count = _dyld_image_count();
-    for (uint32_t i = 0; i < count; i++) {
-        const char *name = _dyld_get_image_name(i);
-        if (!name) continue;
-        const char *last = strrchr(name, '/');
-        NSString *base = [NSString stringWithUTF8String:(last ? last + 1 : name)];
-        if (base.length && ![modules containsObject:base]) [modules addObject:base];
+    NSString *mainName = nil;
+    NSMutableArray<NSString *> *appMods = [NSMutableArray array];
+    NSMutableArray<NSString *> *sysMods = [NSMutableArray array];
+    for (auto &m : mods) {
+        NSString *nm = [NSString stringWithUTF8String:m.name.c_str()];
+        if (nm.length == 0) continue;
+        if (m.isMain) {
+            mainName = nm;
+            continue;
+        }
+        if (m.isApp) { if (![appMods containsObject:nm]) [appMods addObject:nm]; }
+        else { if (![sysMods containsObject:nm]) [sysMods addObject:nm]; }
     }
+    // 列表顺序：主模块 → app 内模块 → 其余，方便按「自己游戏的文件」先找
+    if (mainName) [modules addObject:mainName];
+    [modules addObjectsFromArray:appMods];
+    [modules addObjectsFromArray:sysMods];
+
     vc.moduleNames = modules;
+    vc.mainModuleName = mainName;
 
     __weak __typeof__(self) weakSelf = self;
     vc.onConfirm = ^(VLPtrChainOptions *options) {

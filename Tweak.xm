@@ -63,18 +63,43 @@ extern "C" UIWindow *GetSafeWindow(void) {
 }
 
 extern "C" void showToast(NSString *msg) {
+    if (msg.length == 0) return;
     dispatch_async(dispatch_get_main_queue(), ^{
         UIWindow *win = GetSafeWindow();
         if (!win) return;
 
-        UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 200, 50)];
-        l.center = win.center;
-        l.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.8];
-        l.textColor = [UIColor whiteColor];
+        // 旧实现用固定 200x50 + clipsToBounds，长文案会被截成「0x3…」。
+        // 这里改成按文字实测尺寸 + 左右留白，宽度上限取窗口宽度的 92%，超长自动换行。
+        CGSize winSize = win.bounds.size;
+        if (winSize.width < 1 || winSize.height < 1) winSize = [UIScreen mainScreen].bounds.size;
+
+        static const NSInteger kToastTag = 9911;
+        for (UIView *old in win.subviews) {
+            if (old.tag == kToastTag) [old removeFromSuperview];
+        }
+
+        CGFloat padH = 14.0, padV = 10.0;
+        CGFloat maxTextW = MAX(120.0, winSize.width * 0.92 - padH * 2);
+
+        UILabel *l = [[UILabel alloc] initWithFrame:CGRectZero];
+        l.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+        l.numberOfLines = 0;
+        l.lineBreakMode = NSLineBreakByCharWrapping;
         l.textAlignment = NSTextAlignmentCenter;
-        l.text = msg;
+        l.textColor = [UIColor whiteColor];
+        l.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.85];
         l.layer.cornerRadius = 10;
-        l.clipsToBounds = YES;
+        l.layer.masksToBounds = YES;
+        l.tag = kToastTag;
+        l.text = msg;
+
+        CGSize fit = [l sizeThatFits:CGSizeMake(maxTextW, CGFLOAT_MAX)];
+        CGFloat w = MIN(winSize.width * 0.92, ceil(fit.width) + padH * 2);
+        CGFloat h = ceil(fit.height) + padV * 2;
+        l.frame = CGRectMake(0, 0, MAX(w, 96.0), MAX(h, 36.0));
+        // 用 bounds 的中心而不是 win.center（center 是相对父视图，窗口本身有变换时会偏）
+        l.center = CGPointMake(CGRectGetMidX(win.bounds), CGRectGetMidY(win.bounds));
+        l.alpha = 1.0;
         [win addSubview:l];
 
         [UIView animateWithDuration:0.3 delay:1.0 options:0 animations:^{

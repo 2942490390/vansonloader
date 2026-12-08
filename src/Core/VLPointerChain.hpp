@@ -24,6 +24,22 @@ struct PtrChainConfig {
     std::string moduleName;      // 空 = 全部内存模块
 };
 
+// 模块条目：用于「扫描范围」列表与引擎的基址判定
+struct PtrChainModule {
+    std::string name;      // 展示名（basename）
+    std::string path;      // 完整路径，可能为空
+    uint64_t base = 0;     // 镜像基址（对应 header 地址）
+    uint64_t start = 0;    // 覆盖区间起点
+    uint64_t end = 0;      // 覆盖区间终点
+    bool isMain = false;   // 主可执行文件
+    bool isApp = false;    // 位于 app bundle 内
+};
+
+// 枚举当前进程的全部模块。
+// 同时使用 dyld 镜像表与 vm_region + proc_regionfilename，
+// 后者能补上 dyld 名字为空（共享缓存/被注入的镜像）以及只有区域没有镜像信息的模块。
+std::vector<PtrChainModule> enumerateModules();
+
 struct PtrChainResult {
     std::string module;          // 模块名
     uint64_t moduleBase = 0;     // 模块基址
