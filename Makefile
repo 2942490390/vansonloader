@@ -22,6 +22,7 @@ VansonLoader_FILES = \
 	src/Core/VLDebugCore.cpp \
 	src/Core/VLDisasm.cpp \
 	src/Core/VLPlatformCompat.c \
+	src/Core/VLOSVersionShim.m \
 	src/Core/VLPointerChain.cpp \
 	src/Models/VLModItem.m \
 	src/Models/VLScriptItem.m \
