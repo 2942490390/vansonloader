@@ -7,6 +7,9 @@
 #ifndef VLDebugCore_hpp
 #define VLDebugCore_hpp
 
+#include <stdint.h>
+#include <stdlib.h>
+
 #include <cstdint>
 #include <string>
 #include <vector>

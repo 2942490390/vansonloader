@@ -3,6 +3,10 @@
  * 不依赖 capstone，手动解码常见 AArch64 指令
  */
 
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
 #include "VLDisasm.hpp"
 #include "VLCore.hpp"
 #include <cstdio>

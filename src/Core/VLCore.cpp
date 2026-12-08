@@ -2,6 +2,11 @@
  * VansonLoader L2.3 - C++ Core Implementation
  */
 
+#include <stdint.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+
 #include "VLCore.hpp"
 #include <cstring>
 #include <cstdlib>

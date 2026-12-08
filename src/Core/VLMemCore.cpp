@@ -4,6 +4,11 @@
  * 移植自 VansonMod 2.5，优化为当前进程直接访问
  */
 
+#include <stdint.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+
 #include "VLMemCore.hpp"
 #include <algorithm>
 #include <atomic>

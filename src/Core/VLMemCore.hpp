@@ -6,6 +6,8 @@
 #ifndef VLMemCore_hpp
 #define VLMemCore_hpp
 
+#include <stdint.h>
+
 #include "VLMemTypes.hpp"
 #include <functional>
 #include <mach/mach.h>

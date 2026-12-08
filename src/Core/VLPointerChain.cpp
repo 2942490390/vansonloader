@@ -8,6 +8,10 @@
  *   此时该 S 就是链的起点： 基址 + (S - 模块基址)，偏移列表反向排列。
  */
 
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
 #include "VLPointerChain.hpp"
 #include "VLCore.hpp"
 

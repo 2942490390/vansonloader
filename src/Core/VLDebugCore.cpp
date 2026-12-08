@@ -3,6 +3,10 @@
  * ARM64 硬件断点: DBGWVR/DBGWCR 寄存器操作 + Mach Exception 捕获
  */
 
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
 #include "VLDebugCore.hpp"
 #include "VLCore.hpp"
 #include <mach/arm/exception.h>
