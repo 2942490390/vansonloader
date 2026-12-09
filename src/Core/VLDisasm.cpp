@@ -1,20 +1,28 @@
 /**
- * VansonLoader L2.3 - Lightweight ARM64 Disassembler
- * 不依赖 capstone，手动解码常见 AArch64 指令
+ * VansonLoader L2.3 - ARM64 Disassembler
+ * 主引擎：Capstone（随源码内置，仅开启 AArch64）；
+ * 兜底：内置轻量手写解码器（Capstone 初始化失败 / 指令被跳过的时候使用）。
  */
 
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include "VLDisasm.hpp"
-#include "VLCore.hpp"
+#include <vector>
+#include <unordered_map>
+#include <mutex>
 #include <cstdio>
 #include <cstring>
 
+#include "VLDisasm.hpp"
+#include "VLCore.hpp"
+#include <capstone/capstone.h>
+
 namespace vcore {
 
-// 寄存器名
+// =====================================================================
+// 手写解码器（兜底，覆盖最常见的控制流 / 算术指令）
+// =====================================================================
+
 static const char *xreg(uint32_t r, bool is64) {
     static const char *x[] = {
         "X0","X1","X2","X3","X4","X5","X6","X7",
@@ -37,7 +45,6 @@ static const char *spreg(uint32_t r, bool is64) {
     return xreg(r, is64);
 }
 
-// 符号扩展
 static int64_t signExtend(uint64_t val, uint32_t bits) {
     uint64_t mask = 1ULL << (bits - 1);
     return (int64_t)((val ^ mask) - mask);
@@ -46,46 +53,34 @@ static int64_t signExtend(uint64_t val, uint32_t bits) {
 std::string disasmOne(uint32_t insn, uint64_t pc) {
     char buf[128];
 
-    // NOP
     if (insn == 0xD503201F) return "NOP";
-    
-    // RET (variants)
+
     if ((insn & 0xFFFFFC1F) == 0xD65F0000) {
         uint32_t rn = (insn >> 5) & 0x1F;
         if (rn == 30) return "RET";
         snprintf(buf, sizeof(buf), "RET %s", xreg(rn, true));
         return buf;
     }
-    
-    // BR Xn
     if ((insn & 0xFFFFFC1F) == 0xD61F0000) {
         uint32_t rn = (insn >> 5) & 0x1F;
         snprintf(buf, sizeof(buf), "BR %s", xreg(rn, true));
         return buf;
     }
-    
-    // BLR Xn
     if ((insn & 0xFFFFFC1F) == 0xD63F0000) {
         uint32_t rn = (insn >> 5) & 0x1F;
         snprintf(buf, sizeof(buf), "BLR %s", xreg(rn, true));
         return buf;
     }
-    
-    // B imm26
     if ((insn & 0xFC000000) == 0x14000000) {
         int64_t off = signExtend(insn & 0x3FFFFFF, 26) * 4;
         snprintf(buf, sizeof(buf), "B 0x%llX", (unsigned long long)(pc + off));
         return buf;
     }
-    
-    // BL imm26
     if ((insn & 0xFC000000) == 0x94000000) {
         int64_t off = signExtend(insn & 0x3FFFFFF, 26) * 4;
         snprintf(buf, sizeof(buf), "BL 0x%llX", (unsigned long long)(pc + off));
         return buf;
     }
-    
-    // B.cond imm19
     if ((insn & 0xFF000010) == 0x54000000) {
         static const char *conds[] = {
             "EQ","NE","CS","CC","MI","PL","VS","VC",
@@ -97,8 +92,6 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
                  (unsigned long long)(pc + off));
         return buf;
     }
-    
-    // CBZ / CBNZ
     if ((insn & 0x7E000000) == 0x34000000) {
         bool is64 = (insn >> 31) & 1;
         bool isNZ = (insn >> 24) & 1;
@@ -109,8 +102,6 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
                  (unsigned long long)(pc + off));
         return buf;
     }
-    
-    // TBZ / TBNZ
     if ((insn & 0x7E000000) == 0x36000000) {
         bool isNZ = (insn >> 24) & 1;
         uint32_t b5 = (insn >> 31) & 1;
@@ -123,15 +114,11 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
                  bit, (unsigned long long)(pc + off));
         return buf;
     }
-    
-    // SVC
     if ((insn & 0xFFE0001F) == 0xD4000001) {
         uint32_t imm = (insn >> 5) & 0xFFFF;
         snprintf(buf, sizeof(buf), "SVC #0x%X", imm);
         return buf;
     }
-    
-    // MOV (wide immediate) - MOVZ / MOVK / MOVN
     if ((insn & 0x1F800000) == 0x12800000) {
         bool is64 = (insn >> 31) & 1;
         uint32_t opc = (insn >> 29) & 0x3;
@@ -147,8 +134,6 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
         }
         return buf;
     }
-
-    // ADRP
     if ((insn & 0x9F000000) == 0x90000000) {
         uint32_t rd = insn & 0x1F;
         uint32_t immlo = (insn >> 29) & 0x3;
@@ -159,8 +144,6 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
                  (unsigned long long)target);
         return buf;
     }
-    
-    // ADR
     if ((insn & 0x9F000000) == 0x10000000) {
         uint32_t rd = insn & 0x1F;
         uint32_t immlo = (insn >> 29) & 0x3;
@@ -170,8 +153,6 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
                  (unsigned long long)(pc + imm));
         return buf;
     }
-    
-    // ADD/SUB immediate
     if ((insn & 0x1F000000) == 0x11000000) {
         bool is64 = (insn >> 31) & 1;
         bool isSub = (insn >> 30) & 1;
@@ -184,9 +165,8 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
         if (setFlags && isSub && rd == 31) op = "CMP";
         else if (setFlags && !isSub && rd == 31) op = "CMN";
         else op = isSub ? (setFlags ? "SUBS" : "SUB") : (setFlags ? "ADDS" : "ADD");
-        
+
         if ((rd == 31 && setFlags) || (rn == 31 && !setFlags)) {
-            // CMP/CMN or MOV SP
             if (setFlags) {
                 snprintf(buf, sizeof(buf), "%s %s, #0x%X%s", op,
                          spreg(rn, is64), imm12, sh ? ", LSL #12" : "");
@@ -202,8 +182,6 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
         }
         return buf;
     }
-    
-    // LDR/STR (unsigned offset) - 基本加载/存储
     if ((insn & 0x3B200C00) == 0x39000000) {
         uint32_t size = (insn >> 30) & 0x3;
         bool isLoad = (insn >> 22) & 1;
@@ -212,14 +190,13 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
         uint32_t rt = insn & 0x1F;
         uint32_t scale = size;
         uint64_t offset = (uint64_t)imm12 << scale;
-        
+
         const char *op;
         if (isLoad) {
             switch (size) {
                 case 0: op = "LDRB"; break;
                 case 1: op = "LDRH"; break;
                 case 2: op = "LDR"; break;
-                case 3: op = "LDR"; break;
                 default: op = "LDR"; break;
             }
         } else {
@@ -227,7 +204,6 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
                 case 0: op = "STRB"; break;
                 case 1: op = "STRH"; break;
                 case 2: op = "STR"; break;
-                case 3: op = "STR"; break;
                 default: op = "STR"; break;
             }
         }
@@ -242,8 +218,6 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
         }
         return buf;
     }
-    
-    // LDP/STP (signed offset)
     if ((insn & 0x3E000000) == 0x28000000 ||
         (insn & 0x3E000000) == 0x2C000000) {
         bool is64 = (insn >> 31) & 1;
@@ -254,7 +228,7 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
         uint32_t rt = insn & 0x1F;
         int32_t offset = imm7 * (is64 ? 8 : 4);
         const char *op = isLoad ? "LDP" : "STP";
-        
+
         if (offset == 0) {
             snprintf(buf, sizeof(buf), "%s %s, %s, [%s]", op,
                      xreg(rt, is64), xreg(rt2, is64), spreg(rn, true));
@@ -264,8 +238,6 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
         }
         return buf;
     }
-
-    // AND/ORR/EOR/ANDS (shifted register)
     if ((insn & 0x1F000000) == 0x0A000000) {
         bool is64 = (insn >> 31) & 1;
         uint32_t opc = (insn >> 29) & 0x3;
@@ -284,7 +256,6 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
         else if (opc == 2 && N) op = "EON";
         else if (opc == 3 && !N) op = "ANDS";
         else op = "BICS";
-        // MOV alias: ORR Rd, XZR, Rm
         if (opc == 1 && !N && rn == 31 && imm6 == 0) {
             snprintf(buf, sizeof(buf), "MOV %s, %s", xreg(rd, is64), xreg(rm, is64));
             return buf;
@@ -300,13 +271,10 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
         }
         return buf;
     }
-
-    // ADD/SUB (shifted register)
     if ((insn & 0x1F200000) == 0x0B000000) {
         bool is64 = (insn >> 31) & 1;
         bool isSub = (insn >> 30) & 1;
         bool setFlags = (insn >> 29) & 1;
-        uint32_t shift = (insn >> 22) & 0x3;
         uint32_t rm = (insn >> 16) & 0x1F;
         uint32_t imm6 = (insn >> 10) & 0x3F;
         uint32_t rn = (insn >> 5) & 0x1F;
@@ -318,14 +286,13 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
         else op = isSub ? "SUB" : "ADD";
 
         if (rd == 31 && setFlags) {
-            // CMP
             if (imm6 == 0) {
                 snprintf(buf, sizeof(buf), "%s %s, %s", op,
                          xreg(rn, is64), xreg(rm, is64));
             } else {
                 static const char *shifts[] = {"LSL","LSR","ASR","?"};
                 snprintf(buf, sizeof(buf), "%s %s, %s, %s #%u", op,
-                         xreg(rn, is64), xreg(rm, is64), shifts[shift], imm6);
+                         xreg(rn, is64), xreg(rm, is64), shifts[0], imm6);
             }
         } else if (imm6 == 0) {
             snprintf(buf, sizeof(buf), "%s %s, %s, %s", op,
@@ -334,12 +301,10 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
             static const char *shifts[] = {"LSL","LSR","ASR","?"};
             snprintf(buf, sizeof(buf), "%s %s, %s, %s, %s #%u", op,
                      xreg(rd, is64), xreg(rn, is64), xreg(rm, is64),
-                     shifts[shift], imm6);
+                     shifts[0], imm6);
         }
         return buf;
     }
-
-    // MRS / MSR
     if ((insn & 0xFFF00000) == 0xD5300000) {
         uint32_t rt = insn & 0x1F;
         snprintf(buf, sizeof(buf), "MRS %s, S%u_%u_C%u_C%u_%u", xreg(rt, true),
@@ -355,8 +320,6 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
                  xreg(rt, true));
         return buf;
     }
-
-    // CSEL / CSINC / CSINV / CSNEG
     if ((insn & 0x1FE00000) == 0x1A800000) {
         bool is64 = (insn >> 31) & 1;
         uint32_t op2 = (insn >> 10) & 1;
@@ -378,8 +341,6 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
                  xreg(rd, is64), xreg(rn, is64), xreg(rm, is64), conds[cond]);
         return buf;
     }
-
-    // MADD / MSUB (and MUL alias)
     if ((insn & 0x1FE08000) == 0x1B000000) {
         bool is64 = (insn >> 31) & 1;
         bool isSub = (insn >> 15) & 1;
@@ -398,37 +359,105 @@ std::string disasmOne(uint32_t insn, uint64_t pc) {
         return buf;
     }
 
-    // Fallback: unknown
     snprintf(buf, sizeof(buf), ".inst 0x%08X", insn);
     return buf;
 }
 
-// 反汇编地址附近的指令
+// =====================================================================
+// Capstone 引擎（主路径）
+// =====================================================================
+
+static csh g_csHandle = 0;
+static bool g_csTried = false;
+static std::mutex g_csMutex;
+
+static bool csReady() {
+    if (g_csTried) return g_csHandle != 0;
+    g_csTried = true;
+    if (cs_open(CS_ARCH_ARM64, CS_MODE_ARM, &g_csHandle) != CS_ERR_OK) {
+        g_csHandle = 0;
+        return false;
+    }
+    return true;
+}
+
+// 反汇编一段连续代码，结果按地址存入 map；失败时 map 为空，调用方走兜底。
+static void csDisasmRange(uint64_t startAddr, const uint8_t *buf, size_t len,
+                          std::unordered_map<uint64_t, std::string> &out) {
+    if (buf == nullptr || len == 0) return;
+    std::lock_guard<std::mutex> lock(g_csMutex);
+    if (!csReady()) return;
+
+    cs_insn *insns = nullptr;
+    size_t count = cs_disasm(g_csHandle, buf, len, startAddr, 0, &insns);
+    if (count == 0 || insns == nullptr) return;
+
+    for (size_t i = 0; i < count; i++) {
+        const cs_insn &in = insns[i];
+        std::string s;
+        if (in.mnemonic[0]) s = in.mnemonic;
+        if (in.op_str[0]) {
+            if (!s.empty()) s += " ";
+            s += in.op_str;
+        }
+        if (!s.empty()) out[in.address] = s;
+    }
+    cs_free(insns, count);
+}
+
+static uint32_t rd32LE(const uint8_t *b) {
+    return (uint32_t)b[0] |
+           ((uint32_t)b[1] << 8) |
+           ((uint32_t)b[2] << 16) |
+           ((uint32_t)b[3] << 24);
+}
+
+static std::string fillHex(uint32_t opcode) {
+    char hex[12];
+    snprintf(hex, sizeof(hex), "%02X%02X%02X%02X",
+             opcode & 0xFF, (opcode >> 8) & 0xFF,
+             (opcode >> 16) & 0xFF, (opcode >> 24) & 0xFF);
+    return std::string(hex);
+}
+
+// ARM64 指令固定 4 字节对齐；入口地址先向下对齐到 0/4/8/C。
+static inline uint64_t alignInsn(uint64_t addr) { return addr & ~3ULL; }
+
 std::vector<DisasmLine> disassemble(uint64_t addr, uint32_t countBefore,
                                      uint32_t countAfter, uint64_t imageBase) {
     std::vector<DisasmLine> lines;
 
-    // ARM64 指令固定 4 字节对齐
-    uint64_t startAddr = addr - (uint64_t)countBefore * 4;
+    uint64_t aligned = alignInsn(addr);
+    uint64_t startAddr = aligned >= (uint64_t)countBefore * 4
+                             ? aligned - (uint64_t)countBefore * 4
+                             : aligned;
     uint32_t totalCount = countBefore + 1 + countAfter;
+    size_t byteLen = (size_t)totalCount * 4;
+
+    std::vector<uint8_t> buf(byteLen, 0);
+    bool readOk = MemEngine::inst().readMem(startAddr, buf.data(), byteLen);
+
+    std::unordered_map<uint64_t, std::string> csMap;
+    if (readOk) csDisasmRange(startAddr, buf.data(), byteLen, csMap);
 
     for (uint32_t i = 0; i < totalCount; i++) {
         uint64_t curAddr = startAddr + (uint64_t)i * 4;
         DisasmLine line{};
         line.address = curAddr;
         line.offset = (imageBase != 0) ? (curAddr - imageBase) : curAddr;
-        line.isPC = (curAddr == addr);
+        line.isPC = (curAddr == aligned);
 
-        uint32_t opcode = 0;
-        if (MemEngine::inst().readMem(curAddr, &opcode, 4)) {
+        if (readOk) {
+            uint32_t opcode = rd32LE(buf.data() + i * 4);
             line.opcode = opcode;
-            // Hex string (little-endian bytes as displayed)
-            char hex[12];
-            snprintf(hex, sizeof(hex), "%02X%02X%02X%02X",
-                     opcode & 0xFF, (opcode >> 8) & 0xFF,
-                     (opcode >> 16) & 0xFF, (opcode >> 24) & 0xFF);
-            line.hexStr = hex;
-            line.mnemonic = disasmOne(opcode, curAddr);
+            line.hexStr = fillHex(opcode);
+
+            auto it = csMap.find(curAddr);
+            if (it != csMap.end()) {
+                line.mnemonic = it->second;
+            } else {
+                line.mnemonic = disasmOne(opcode, curAddr);
+            }
         } else {
             line.opcode = 0;
             line.hexStr = "????????";
@@ -442,38 +471,35 @@ std::vector<DisasmLine> disassemble(uint64_t addr, uint32_t countBefore,
 // ── Prologue / Epilogue detection ──
 
 static bool isARM64Prologue(uint32_t insn) {
-    // STP X29, X30, [SP, #imm]! (pre-index)
     if ((insn & 0xFFE07FFF) == 0xA9807BFD) return true;
     if ((insn & 0xFFC07FFF) == 0xA9007BFD) return true;
-    // SUB SP, SP, #imm — stack frame setup
     if ((insn & 0xFF0003FF) == 0xD10003FF) return true;
-    // PACIBSP (pointer auth)
-    if (insn == 0xD503237F) return true;
+    if (insn == 0xD503237F) return true; // PACIBSP
     return false;
 }
 
 static bool isARM64Epilogue(uint32_t insn) {
-    // RET (any variant)
     if ((insn & 0xFFFFFC1F) == 0xD65F0000) return true;
-    // RETAB / RETAA (pointer auth returns)
     if (insn == 0xD65F0FFF || insn == 0xD65F0BFF) return true;
     return false;
 }
 
-// 反汇编整个函数
 std::vector<DisasmLine> disassembleFunction(uint64_t pc, uint64_t imageBase) {
     static const uint32_t MAX_SCAN = 256;
     static const uint32_t BULK_READ = 256;
 
+    uint64_t funcStart = alignInsn(pc);
+
     // --- Scan backward for prologue ---
-    uint64_t funcStart = pc;
     {
         uint32_t scanned = 0;
-        uint64_t scanAddr = pc;
+        uint64_t scanAddr = funcStart;
         bool found = false;
         while (scanned < MAX_SCAN) {
             uint32_t chunk = std::min(BULK_READ, MAX_SCAN - scanned);
-            uint64_t readStart = scanAddr - (uint64_t)chunk * 4;
+            uint64_t readStart = scanAddr >= (uint64_t)chunk * 4
+                                     ? scanAddr - (uint64_t)chunk * 4
+                                     : 0;
 
             uint32_t buf[BULK_READ];
             bool ok = MemEngine::inst().readMem(readStart, buf, chunk * 4);
@@ -491,15 +517,16 @@ std::vector<DisasmLine> disassembleFunction(uint64_t pc, uint64_t imageBase) {
             scanAddr = readStart;
         }
         if (!found) {
-            funcStart = pc - std::min((uint64_t)64 * 4, pc);
+            funcStart = pc >= 64 * 4 ? pc - 64 * 4 : pc;
+            funcStart = alignInsn(funcStart);
         }
     }
 
     // --- Scan forward for epilogue ---
-    uint64_t funcEnd = pc;
+    uint64_t funcEnd = alignInsn(pc);
     {
         uint32_t scanned = 0;
-        uint64_t scanAddr = pc;
+        uint64_t scanAddr = funcEnd;
         bool found = false;
         while (scanned < MAX_SCAN) {
             uint32_t chunk = std::min(BULK_READ, MAX_SCAN - scanned);
@@ -519,9 +546,7 @@ std::vector<DisasmLine> disassembleFunction(uint64_t pc, uint64_t imageBase) {
             scanned += chunk;
             scanAddr += (uint64_t)chunk * 4;
         }
-        if (!found) {
-            funcEnd = pc + 64 * 4;
-        }
+        if (!found) funcEnd = pc + 64 * 4;
     }
 
     // --- Bulk read & disassemble ---
@@ -531,26 +556,31 @@ std::vector<DisasmLine> disassembleFunction(uint64_t pc, uint64_t imageBase) {
     std::vector<DisasmLine> lines;
     lines.reserve(totalInsns);
 
-    // Read all at once for performance
-    std::vector<uint32_t> codeBuf(totalInsns);
-    bool readOk = MemEngine::inst().readMem(funcStart, codeBuf.data(), totalInsns * 4);
-    uint32_t readInsns = readOk ? totalInsns : 0;
+    size_t byteLen = (size_t)totalInsns * 4;
+    std::vector<uint8_t> codeBuf(byteLen, 0);
+    bool readOk = MemEngine::inst().readMem(funcStart, codeBuf.data(), byteLen);
+
+    std::unordered_map<uint64_t, std::string> csMap;
+    if (readOk) csDisasmRange(funcStart, codeBuf.data(), byteLen, csMap);
 
     for (uint32_t i = 0; i < totalInsns; i++) {
         uint64_t curAddr = funcStart + (uint64_t)i * 4;
         DisasmLine line{};
         line.address = curAddr;
         line.offset = (imageBase != 0) ? (curAddr - imageBase) : curAddr;
-        line.isPC = (curAddr == pc);
+        line.isPC = (curAddr == alignInsn(pc));
 
-        if (i < readInsns) {
-            line.opcode = codeBuf[i];
-            char hex[12];
-            snprintf(hex, sizeof(hex), "%02X%02X%02X%02X",
-                     codeBuf[i] & 0xFF, (codeBuf[i] >> 8) & 0xFF,
-                     (codeBuf[i] >> 16) & 0xFF, (codeBuf[i] >> 24) & 0xFF);
-            line.hexStr = hex;
-            line.mnemonic = disasmOne(codeBuf[i], curAddr);
+        if (readOk) {
+            uint32_t opcode = rd32LE(codeBuf.data() + i * 4);
+            line.opcode = opcode;
+            line.hexStr = fillHex(opcode);
+
+            auto it = csMap.find(curAddr);
+            if (it != csMap.end()) {
+                line.mnemonic = it->second;
+            } else {
+                line.mnemonic = disasmOne(opcode, curAddr);
+            }
         } else {
             line.opcode = 0;
             line.hexStr = "????????";

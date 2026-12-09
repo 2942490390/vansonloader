@@ -17,6 +17,17 @@ after-VansonLoader-all::
 # L2.3 模块化源文件 (VL 前缀)
 VansonLoader_FILES = \
 	Tweak.xm \
+	src/thirdparty/capstone/cs.c \
+	src/thirdparty/capstone/MCInst.c \
+	src/thirdparty/capstone/MCInstrDesc.c \
+	src/thirdparty/capstone/MCRegisterInfo.c \
+	src/thirdparty/capstone/SStream.c \
+	src/thirdparty/capstone/utils.c \
+	src/thirdparty/capstone/arch/AArch64/AArch64BaseInfo.c \
+	src/thirdparty/capstone/arch/AArch64/AArch64Disassembler.c \
+	src/thirdparty/capstone/arch/AArch64/AArch64InstPrinter.c \
+	src/thirdparty/capstone/arch/AArch64/AArch64Mapping.c \
+	src/thirdparty/capstone/arch/AArch64/AArch64Module.c \
 	src/Core/VLCore.cpp \
 	src/Core/VLMemCore.cpp \
 	src/Core/VLDebugCore.cpp \
@@ -73,7 +84,7 @@ VansonLoader_FILES = \
 	src/Utils/Lang/VLLang_AR.cpp
 
 VansonLoader_FRAMEWORKS = UIKit Foundation MobileCoreServices UniformTypeIdentifiers AVFoundation Security JavaScriptCore
-VansonLoader_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR) -DVERSION_STRING=@\"$(VANSONLOADER_VERSION)\" -Wno-error=\#warnings
+VansonLoader_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR) -Isrc/thirdparty/capstone -Isrc/thirdparty/capstone/include -DCAPSTONE_HAS_ARM64 -DCAPSTONE_USE_SYS_DYN_MEM -DVERSION_STRING=@\"$(VANSONLOADER_VERSION)\" -Wno-error=\#warnings
 VansonLoader_CXXFLAGS = -std=c++17 -fvisibility=hidden -fvisibility-inlines-hidden -Wno-error=\#warnings
 VansonLoader_CCFLAGS = -std=c++17 -Wno-error=\#warnings
 
