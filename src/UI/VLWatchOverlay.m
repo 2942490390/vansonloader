@@ -17,27 +17,27 @@
 UIWindow *GetSafeWindow(void);
 void showToast(NSString *msg);
 
-extern NSMutableArray<VLModItem *> *g_rvaItems;
+extern NSMutableArray<VLLDModItem *> *g_rvaItems;
 extern BOOL g_touchPassthroughMode;
 
 #pragma mark - Container View
 
-@interface VLWatchContainerView : UIView
+@interface VLLDWatchContainerView : UIView
 @property (nonatomic, weak) UIView *contentView;
 @property (nonatomic, assign) BOOL isFocused;
 @property (nonatomic, assign) CGPoint dragStart;
 @property (nonatomic, assign) CGPoint contentStart;
-@property (nonatomic, strong) VLDockBadge *dockBadge;
+@property (nonatomic, strong) VLLDDockBadge *dockBadge;
 - (void)minimize;
 - (void)restore;
 @end
 
-@implementation VLWatchContainerView
+@implementation VLLDWatchContainerView
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (self = [super initWithFrame:frame]) {
         _isFocused = YES;
-        _dockBadge = [[VLDockBadge alloc] initWithImage:IC(@"watchpoint") fallbackIcon:@"W"];
+        _dockBadge = [[VLLDDockBadge alloc] initWithImage:IC(@"watchpoint") fallbackIcon:@"W"];
         _dockBadge.hidden = YES;
         __weak typeof(self) ws = self;
         _dockBadge.onTap = ^{ [ws restore]; };
@@ -140,27 +140,27 @@ extern BOOL g_touchPassthroughMode;
 @end
 
 
-#pragma mark - VLWatchOverlayImpl
+#pragma mark - VLLDWatchOverlayImpl
 
-@interface VLWatchOverlayImpl : NSObject <UITableViewDelegate, UITableViewDataSource>
-@property (nonatomic, strong) VLWatchContainerView *containerView;
+@interface VLLDWatchOverlayImpl : NSObject <UITableViewDelegate, UITableViewDataSource>
+@property (nonatomic, strong) VLLDWatchContainerView *containerView;
 @property (nonatomic, strong) UIView *panelView;
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, strong) UILabel *titleLabel;
-@property (nonatomic, strong) NSMutableArray<VLWatchHit *> *recentHits;
+@property (nonatomic, strong) NSMutableArray<VLLDWatchHit *> *recentHits;
 @property (nonatomic, assign) BOOL showingHits; // YES=hits列表, NO=slots列表
 @property (nonatomic, assign) uint32_t selectedSlot;
 @end
 
-static VLWatchOverlayImpl *g_watchOverlay = nil;
+static VLLDWatchOverlayImpl *g_watchOverlay = nil;
 
-@implementation VLWatchOverlayImpl
+@implementation VLLDWatchOverlayImpl
 
 + (instancetype)shared {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        g_watchOverlay = [[VLWatchOverlayImpl alloc] init];
+        g_watchOverlay = [[VLLDWatchOverlayImpl alloc] init];
     });
     return g_watchOverlay;
 }
@@ -180,7 +180,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
 
 - (void)setupHitCallback {
     __weak typeof(self) ws = self;
-    [VLDebugEngine shared].hitCallback = ^(VLWatchHit *hit) {
+    [VLLDDebugEngine shared].hitCallback = ^(VLLDWatchHit *hit) {
         __strong typeof(ws) ss = ws;
         if (!ss) return;
         [ss.recentHits insertObject:hit atIndex:0];
@@ -260,7 +260,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     UIWindow *window = GetSafeWindow();
     CGRect sb = window ? window.bounds : [UIScreen mainScreen].bounds;
     CGRect safeFrame = window ? VLSafeBoundsForView(window) : sb;
-    _containerView = [[VLWatchContainerView alloc] initWithFrame:sb];
+    _containerView = [[VLLDWatchContainerView alloc] initWithFrame:sb];
     _containerView.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.4];
     
     CGFloat w = MIN(CGRectGetWidth(safeFrame) * 0.9, 360);
@@ -373,7 +373,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
 }
 
 - (void)updateStatus {
-    VLDebugEngine *engine = [VLDebugEngine shared];
+    VLLDDebugEngine *engine = [VLLDDebugEngine shared];
     _statusLabel.text = [NSString stringWithFormat:@"%@ %u/%u | %@ %lu",
                          VL(@"Watch_Active"), engine.activeCount, engine.maxSlots,
                          VL(@"Watch_Hits"), (unsigned long)_recentHits.count];
@@ -418,7 +418,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
             showToast(VL(@"Watch_Err_InvalidAddr"));
             return;
         }
-        [VLWatchOverlay addWatchForAddress:addr];
+        [VLLDWatchOverlay addWatchForAddress:addr];
     }]];
     
     UIViewController *root = GetSafeWindow().rootViewController;
@@ -432,7 +432,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
                                                         preferredStyle:UIAlertControllerStyleAlert];
     [ac addAction:[UIAlertAction actionWithTitle:VL(@"Alert_Cancel") style:UIAlertActionStyleCancel handler:nil]];
     [ac addAction:[UIAlertAction actionWithTitle:VL(@"Alert_Confirm") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
-        [[VLDebugEngine shared] removeAllWatchpoints];
+        [[VLLDDebugEngine shared] removeAllWatchpoints];
         [self->_recentHits removeAllObjects];
         [self reloadData];
         showToast(VL(@"Watch_Cleared"));
@@ -451,7 +451,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
         return lines ? (NSInteger)lines.count : 0;
     }
     if (_showingHits) return _recentHits.count;
-    return [VLDebugEngine shared].maxSlots;
+    return [VLLDDebugEngine shared].maxSlots;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
@@ -508,7 +508,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
         }
         
         if (indexPath.row < (NSInteger)_recentHits.count) {
-            VLWatchHit *hit = _recentHits[indexPath.row];
+            VLLDWatchHit *hit = _recentHits[indexPath.row];
             cell.textLabel.text = [NSString stringWithFormat:@"%@ + 0x%llX",
                                    hit.imageName, hit.offset];
             cell.detailTextLabel.text = [NSString stringWithFormat:@"PC: 0x%llX | Addr: 0x%llX",
@@ -536,8 +536,8 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     }
     
     uint32_t idx = (uint32_t)indexPath.row;
-    VLDebugEngine *engine = [VLDebugEngine shared];
-    NSArray<VLWatchHit *> *hits = [engine hitsForSlot:idx];
+    VLLDDebugEngine *engine = [VLLDDebugEngine shared];
+    NSArray<VLLDWatchHit *> *hits = [engine hitsForSlot:idx];
     BOOL active = [engine isSlotActive:idx];
     
     if (active) {
@@ -570,7 +570,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     // Disasm table: select instruction and activate toolbar
     if ([self isDasmTable:tableView]) {
         NSArray<NSDictionary *> *lines = objc_getAssociatedObject(tableView, "dasmLines");
-        VLWatchHit *hit = objc_getAssociatedObject(tableView, "dasmHit");
+        VLLDWatchHit *hit = objc_getAssociatedObject(tableView, "dasmHit");
         UIView *overlay = objc_getAssociatedObject(tableView, "dasmOverlay");
         if (!lines || indexPath.row >= (NSInteger)lines.count || !hit) return;
         objc_setAssociatedObject(tableView, "selIdx", @(indexPath.row), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -582,30 +582,30 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     if (!_showingHits) return;
     if (indexPath.row >= (NSInteger)_recentHits.count) return;
     
-    VLWatchHit *hit = _recentHits[indexPath.row];
+    VLLDWatchHit *hit = _recentHits[indexPath.row];
     [self showHitDetail:hit];
 }
 
 - (void)onDeleteSlot:(UIButton *)sender {
     NSNumber *idx = objc_getAssociatedObject(sender, "slotIdx");
     if (!idx) return;
-    [[VLDebugEngine shared] removeWatchpoint:[idx unsignedIntValue]];
+    [[VLLDDebugEngine shared] removeWatchpoint:[idx unsignedIntValue]];
     [self reloadData];
     showToast(VL(@"Watch_Removed"));
 }
 
 #pragma mark - Disassembly Panel
 
-- (void)showHitDetail:(VLWatchHit *)hit {
+- (void)showHitDetail:(VLLDWatchHit *)hit {
     [self showDisasmPanelForHit:hit];
 }
 
-- (void)showDisasmPanelForHit:(VLWatchHit *)hit {
+- (void)showDisasmPanelForHit:(VLLDWatchHit *)hit {
     UIColor *accent = [UIColor cyanColor];
     UIColor *bgColor = [UIColor colorWithRed:0.06 green:0.06 blue:0.08 alpha:0.98];
 
     // Fetch full function disassembly (prologue → epilogue, capped at 1024 insns)
-    NSArray<NSDictionary *> *lines = [[VLDebugEngine shared] disassembleFunctionAt:hit.pc
+    NSArray<NSDictionary *> *lines = [[VLLDDebugEngine shared] disassembleFunctionAt:hit.pc
                                                                         moduleName:hit.imageName];
 
     // Full-screen overlay
@@ -813,7 +813,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     CGFloat sy = stackTop + 18;
     NSUInteger maxFrames = MIN(hit.stackTrace.count, (NSUInteger)4);
     for (NSUInteger i = 0; i < maxFrames; i++) {
-        VLStackFrame *f = hit.stackTrace[i];
+        VLLDStackFrame *f = hit.stackTrace[i];
         UILabel *fl = [[UILabel alloc] initWithFrame:CGRectMake(12, sy, pw - 24, 14)];
         fl.font = [UIFont fontWithName:@"Menlo" size:8.5];
         fl.textColor = [accent colorWithAlphaComponent:0.4];
@@ -976,7 +976,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
 
 - (void)showActionsForInstructionAtIndex:(NSInteger)idx
                                    lines:(NSArray<NSDictionary *> *)lines
-                                     hit:(VLWatchHit *)hit
+                                     hit:(VLLDWatchHit *)hit
                                  overlay:(UIView *)overlay {
     NSDictionary *line = lines[idx];
     uint64_t offset = [line[@"offset"] unsignedLongLongValue];
@@ -1041,7 +1041,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     if (!input || input.length == 0) return;
 
     NSNumber *offsetNum = objc_getAssociatedObject(toolbar, "selOffset");
-    VLWatchHit *hit = objc_getAssociatedObject(toolbar, "dasmHit");
+    VLLDWatchHit *hit = objc_getAssociatedObject(toolbar, "dasmHit");
     UIView *overlay = objc_getAssociatedObject(toolbar, "dasmOverlay");
     if (!offsetNum || !hit) return;
 
@@ -1087,7 +1087,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     NSNumber *offsetNum = objc_getAssociatedObject(toolbar, "selOffset");
     NSString *selHex = objc_getAssociatedObject(toolbar, "selHex");
     NSDictionary *selLine = objc_getAssociatedObject(toolbar, "selLine");
-    VLWatchHit *hit = objc_getAssociatedObject(toolbar, "dasmHit");
+    VLLDWatchHit *hit = objc_getAssociatedObject(toolbar, "dasmHit");
     if (!offsetNum || !hit) return;
 
     UITextField *patchField = [toolbar viewWithTag:9904];
@@ -1121,10 +1121,10 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
 - (void)applyQuickPatch:(NSString *)hex
                atOffset:(uint64_t)offset
              moduleName:(NSString *)moduleName
-                    hit:(VLWatchHit *)hit
+                    hit:(VLLDWatchHit *)hit
                 overlay:(UIView *)overlay {
     NSString *origHex = nil;
-    BOOL ok = [[VLDebugEngine shared] applyPatchAtOffset:offset
+    BOOL ok = [[VLLDDebugEngine shared] applyPatchAtOffset:offset
                                                  hexCode:hex
                                               moduleName:moduleName
                                            backupOriginal:&origHex];
@@ -1137,7 +1137,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     }
 }
 
-- (void)refreshDisasmInOverlay:(UIView *)overlay hit:(VLWatchHit *)hit {
+- (void)refreshDisasmInOverlay:(UIView *)overlay hit:(VLLDWatchHit *)hit {
     // Find the dasm table in the overlay
     UITableView *dasmTable = nil;
     for (UIView *sub in overlay.subviews) {
@@ -1152,7 +1152,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     if (!dasmTable) return;
 
     // Re-fetch full function disassembly
-    NSArray<NSDictionary *> *newLines = [[VLDebugEngine shared] disassembleFunctionAt:hit.pc
+    NSArray<NSDictionary *> *newLines = [[VLLDDebugEngine shared] disassembleFunctionAt:hit.pc
                                                                           moduleName:hit.imageName];
     objc_setAssociatedObject(dasmTable, "dasmLines", newLines, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
@@ -1196,17 +1196,17 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     }
 }
 
-- (void)createRVAItemFromInstruction:(NSDictionary *)line hit:(VLWatchHit *)hit {
+- (void)createRVAItemFromInstruction:(NSDictionary *)line hit:(VLLDWatchHit *)hit {
     uint64_t offset = [line[@"offset"] unsignedLongLongValue];
     NSString *hex = line[@"hex"];
 
     if (!g_rvaItems) g_rvaItems = [NSMutableArray array];
 
     // Check for existing RVA item with same module + offset
-    VLModItem *existing = nil;
+    VLLDModItem *existing = nil;
     NSInteger existingIdx = NSNotFound;
     for (NSInteger i = 0; i < (NSInteger)g_rvaItems.count; i++) {
-        VLModItem *p = g_rvaItems[i];
+        VLLDModItem *p = g_rvaItems[i];
         if (p.type == VModTypeRVA &&
             [p.moduleName isEqualToString:hit.imageName] &&
             p.rvaOffset == offset) {
@@ -1216,7 +1216,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
         }
     }
 
-    VLModItem *item = [[VLModItem alloc] init];
+    VLLDModItem *item = [[VLLDModItem alloc] init];
     item.type = VModTypeRVA;
     item.uniqueId = existing ? existing.uniqueId : [[NSUUID UUID] UUIDString];
     item.note = [NSString stringWithFormat:@"[Inspector] %@ + 0x%llX %@",
@@ -1248,7 +1248,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
 
 - (void)onCopyAllDisasm:(UIButton *)sender {
     NSArray<NSDictionary *> *lines = objc_getAssociatedObject(sender, "dasmLines");
-    VLWatchHit *hit = objc_getAssociatedObject(sender, "dasmHit");
+    VLLDWatchHit *hit = objc_getAssociatedObject(sender, "dasmHit");
     if (!lines) return;
 
     NSMutableString *text = [NSMutableString string];
@@ -1264,7 +1264,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
 }
 
 - (void)onCopyHitOffset:(UIButton *)sender {
-    VLWatchHit *hit = objc_getAssociatedObject(sender, "dasmHit");
+    VLLDWatchHit *hit = objc_getAssociatedObject(sender, "dasmHit");
     if (!hit) return;
     NSString *offStr = [NSString stringWithFormat:@"0x%llX", hit.offset];
     [UIPasteboard generalPasteboard].string = offStr;
@@ -1272,7 +1272,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
 }
 
 - (void)onSendHitToRVA:(UIButton *)sender {
-    VLWatchHit *hit = objc_getAssociatedObject(sender, "dasmHit");
+    VLLDWatchHit *hit = objc_getAssociatedObject(sender, "dasmHit");
     if (!hit) return;
 
     // 优先使用选中行
@@ -1288,14 +1288,14 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     [self createRVAItemFromHit:hit];
 }
 
-- (void)createRVAItemFromHit:(VLWatchHit *)hit {
+- (void)createRVAItemFromHit:(VLLDWatchHit *)hit {
     if (!g_rvaItems) g_rvaItems = [NSMutableArray array];
 
     // Check for existing RVA item with same module + offset
-    VLModItem *existing = nil;
+    VLLDModItem *existing = nil;
     NSInteger existingIdx = NSNotFound;
     for (NSInteger i = 0; i < (NSInteger)g_rvaItems.count; i++) {
-        VLModItem *p = g_rvaItems[i];
+        VLLDModItem *p = g_rvaItems[i];
         if (p.type == VModTypeRVA &&
             [p.moduleName isEqualToString:hit.imageName] &&
             p.rvaOffset == hit.offset) {
@@ -1305,7 +1305,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
         }
     }
 
-    VLModItem *item = [[VLModItem alloc] init];
+    VLLDModItem *item = [[VLLDModItem alloc] init];
     item.type = VModTypeRVA;
     item.uniqueId = existing ? existing.uniqueId : [[NSUUID UUID] UUIDString];
     item.note = [NSString stringWithFormat:@"[Watch] %@ + 0x%llX", hit.imageName, hit.offset];
@@ -1334,33 +1334,33 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
 @end
 
 
-#pragma mark - VLWatchOverlay
+#pragma mark - VLLDWatchOverlay
 
-@implementation VLWatchOverlay
+@implementation VLLDWatchOverlay
 
 + (void)show {
-    if (![VLDebugEngine isAvailable]) {
+    if (![VLLDDebugEngine isAvailable]) {
         showToast(VL(@"Watch_JailbreakOnly"));
         return;
     }
     UIWindow *w = GetSafeWindow();
     if (!w) return;
-    [[VLWatchOverlayImpl shared] showInWindow:w];
+    [[VLLDWatchOverlayImpl shared] showInWindow:w];
 }
 
 + (void)showMinimized {
-    if (![VLDebugEngine isAvailable]) return;
+    if (![VLLDDebugEngine isAvailable]) return;
     UIWindow *w = GetSafeWindow();
     if (!w) return;
-    [[VLWatchOverlayImpl shared] showMinimizedInWindow:w];
+    [[VLLDWatchOverlayImpl shared] showMinimizedInWindow:w];
 }
 
 + (void)hide {
-    [[VLWatchOverlayImpl shared] hide];
+    [[VLLDWatchOverlayImpl shared] hide];
 }
 
 + (void)toggle {
-    if ([[VLWatchOverlayImpl shared] isVisible]) {
+    if ([[VLLDWatchOverlayImpl shared] isVisible]) {
         [self hide];
     } else {
         [self show];
@@ -1368,20 +1368,20 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
 }
 
 + (BOOL)isVisible {
-    return [[VLWatchOverlayImpl shared] isVisible];
+    return [[VLLDWatchOverlayImpl shared] isVisible];
 }
 
 + (void)reloadData {
-    [[VLWatchOverlayImpl shared] reloadData];
+    [[VLLDWatchOverlayImpl shared] reloadData];
 }
 
 + (void)addWatchForAddress:(uint64_t)address {
-    if (![VLDebugEngine isAvailable]) {
+    if (![VLLDDebugEngine isAvailable]) {
         showToast(VL(@"Watch_JailbreakOnly"));
         return;
     }
     
-    VLDebugEngine *engine = [VLDebugEngine shared];
+    VLLDDebugEngine *engine = [VLLDDebugEngine shared];
     
     if (engine.activeCount >= engine.maxSlots) {
         showToast(VL(@"Watch_Err_MaxSlots"));
@@ -1399,8 +1399,8 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
 }
 
 + (void)showCodeInspectorForHit:(id)hit {
-    if (!hit || ![hit isKindOfClass:[VLWatchHit class]]) return;
-    [[VLWatchOverlayImpl shared] showDisasmPanelForHit:(VLWatchHit *)hit];
+    if (!hit || ![hit isKindOfClass:[VLLDWatchHit class]]) return;
+    [[VLLDWatchOverlayImpl shared] showDisasmPanelForHit:(VLLDWatchHit *)hit];
 }
 
 @end

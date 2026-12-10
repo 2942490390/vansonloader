@@ -6,17 +6,17 @@
 #import <Foundation/Foundation.h>
 #import "../Models/VLModItem.h"
 
-@class VLScriptItem;
+@class VLLDScriptItem;
 
 NS_ASSUME_NONNULL_BEGIN
 
 // 全局数据源声明
-extern NSMutableArray<VLModItem *> *g_ptrItems;
-extern NSMutableArray<VLModItem *> *g_rvaItems;
-extern NSMutableArray<VLModItem *> *g_sigItems;
-extern NSMutableArray<VLScriptItem *> *g_scriptItems;
+extern NSMutableArray<VLLDModItem *> *g_ptrItems;
+extern NSMutableArray<VLLDModItem *> *g_rvaItems;
+extern NSMutableArray<VLLDModItem *> *g_sigItems;
+extern NSMutableArray<VLLDScriptItem *> *g_scriptItems;
 
-@interface VLModParser : NSObject
+@interface VLLDModParser : NSObject
 
 /**
  * 加载保存的配置
@@ -53,6 +53,6 @@ extern NSMutableArray<VLScriptItem *> *g_scriptItems;
 @end
 
 // Backward compatibility
-typedef VLModParser VModParser;
+typedef VLLDModParser VModParser;
 
 NS_ASSUME_NONNULL_END

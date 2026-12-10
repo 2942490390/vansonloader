@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.3 - VLMemResults 实现
+ * VansonLoader L2.3 - VLLDMemResults 实现
  * 内存搜索结果独立窗口
  * 支持拖动、缩小、避开灵动岛
  */
@@ -23,7 +23,7 @@ void showToast(NSString *msg);
 
 extern VMemDataType g_currentType;
 
-// 触摸穿透模式（在 VLTools.m 中定义）
+// 触摸穿透模式（在 VLLDTools.m 中定义）
 extern BOOL g_touchPassthroughMode;
 
 static VMemDataType VLMemResultsNearbyTypeForSelection(NSInteger index) {
@@ -50,20 +50,20 @@ static NSInteger VLMemResultsNearbySelectionForCurrentType(void) {
     }
 }
 
-#pragma mark - VLMemResultsContainerView
+#pragma mark - VLLDMemResultsContainerView
 
-@interface VLMemResultsContainerView : UIView
+@interface VLLDMemResultsContainerView : UIView
 @property (nonatomic, weak) UIView *contentView;
 @property (nonatomic, assign) BOOL isFocused;
 @property (nonatomic, assign) CGPoint dragStartPoint;
 @property (nonatomic, assign) CGPoint contentStartCenter;
-@property (nonatomic, strong) VLDockBadge *dockBadge;
+@property (nonatomic, strong) VLLDDockBadge *dockBadge;
 - (void)setFocused:(BOOL)focused animated:(BOOL)animated;
 - (void)minimize;
 - (void)restore;
 @end
 
-@implementation VLMemResultsContainerView
+@implementation VLLDMemResultsContainerView
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (self = [super initWithFrame:frame]) {
@@ -74,7 +74,7 @@ static NSInteger VLMemResultsNearbySelectionForCurrentType(void) {
 }
 
 - (void)setupDockBadge {
-    _dockBadge = [[VLDockBadge alloc] initWithImage:IC(@"memory_results") fallbackIcon:@"📋"];
+    _dockBadge = [[VLLDDockBadge alloc] initWithImage:IC(@"memory_results") fallbackIcon:@"📋"];
     _dockBadge.hidden = YES;
     __weak typeof(self) weakSelf = self;
     _dockBadge.onTap = ^{
@@ -198,10 +198,10 @@ static NSInteger VLMemResultsNearbySelectionForCurrentType(void) {
 @end
 
 
-#pragma mark - VLMemResultsImpl
+#pragma mark - VLLDMemResultsImpl
 
-@interface VLMemResultsImpl : NSObject <UITableViewDelegate, UITableViewDataSource>
-@property (nonatomic, strong) VLMemResultsContainerView *containerView;
+@interface VLLDMemResultsImpl : NSObject <UITableViewDelegate, UITableViewDataSource>
+@property (nonatomic, strong) VLLDMemResultsContainerView *containerView;
 @property (nonatomic, strong) UIView *panelView;
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, strong) UILabel *countLabel;
@@ -213,9 +213,9 @@ static NSInteger VLMemResultsNearbySelectionForCurrentType(void) {
 @property (nonatomic, strong) NSTimer *refreshTimer;
 @end
 
-static VLMemResultsImpl *g_memResults = nil;
+static VLLDMemResultsImpl *g_memResults = nil;
 
-@implementation VLMemResultsImpl
+@implementation VLLDMemResultsImpl
 
 - (VMemDataType)displayTypeForItem:(VMemResultItem *)item {
     if (!item) return g_currentType;
@@ -234,7 +234,7 @@ static VLMemResultsImpl *g_memResults = nil;
 + (instancetype)shared {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        g_memResults = [[VLMemResultsImpl alloc] init];
+        g_memResults = [[VLLDMemResultsImpl alloc] init];
     });
     return g_memResults;
 }
@@ -246,8 +246,8 @@ static VLMemResultsImpl *g_memResults = nil;
         _searchValues = [NSMutableDictionary dictionary];
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(onLanguageChanged) name:@"VansonLanguageChanged" object:nil];
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(onResultsRestore) name:@"VLMemResultsDidRestore" object:nil];
-        // 提前触发 VLToolbox +initialize，确保锁定通知监听器在锁定按钮可用之前注册
-        (void)[VLToolbox class];
+        // 提前触发 VLLDToolbox +initialize，确保锁定通知监听器在锁定按钮可用之前注册
+        (void)[VLLDToolbox class];
     }
     return self;
 }
@@ -336,7 +336,7 @@ static VLMemResultsImpl *g_memResults = nil;
     UIWindow *window = GetSafeWindow();
     CGRect screenBounds = window ? window.bounds : [UIScreen mainScreen].bounds;
     CGRect safeFrame = window ? VLSafeBoundsForView(window) : screenBounds;
-    _containerView = [[VLMemResultsContainerView alloc] initWithFrame:screenBounds];
+    _containerView = [[VLLDMemResultsContainerView alloc] initWithFrame:screenBounds];
     _containerView.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.4];
     
     CGFloat w = MIN(CGRectGetWidth(safeFrame) * 0.88, 340);
@@ -486,7 +486,7 @@ static VLMemResultsImpl *g_memResults = nil;
 }
 
 - (void)showTimelineSheet {
-    NSArray<VLMemTimelineItem *> *items = [[VMemEngine shared] timelineItems];
+    NSArray<VLLDMemTimelineItem *> *items = [[VMemEngine shared] timelineItems];
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:VL(@"Timeline_Title")
                                                                 message:items.count > 0 ? nil : VL(@"Timeline_Empty")
                                                          preferredStyle:UIAlertControllerStyleActionSheet];
@@ -506,7 +506,7 @@ static VLMemResultsImpl *g_memResults = nil;
     }
 
     for (NSUInteger i = 0; i < items.count; i++) {
-        VLMemTimelineItem *item = items[i];
+        VLLDMemTimelineItem *item = items[i];
         NSString *time = [fmt stringFromDate:item.date ?: [NSDate date]];
         NSString *title = [NSString stringWithFormat:@"%@  %@ · %lu",
                                                      time,
@@ -603,7 +603,7 @@ static VLMemResultsImpl *g_memResults = nil;
             }
             [self->_searchValues removeAllObjects];
             [self loadResults];
-            [VLMemResults notifyResultsUpdated];
+            [VLLDMemResults notifyResultsUpdated];
         }];
     }]];
 
@@ -792,7 +792,7 @@ static VLMemResultsImpl *g_memResults = nil;
         lockBtn.hidden = NO;
         CGFloat lockBtnW = 50;
         CGFloat viewBtnW = 40;
-        CGFloat watchBtnW = [VLDebugEngine isAvailable] ? 40 : 0;
+        CGFloat watchBtnW = [VLLDDebugEngine isAvailable] ? 40 : 0;
         CGFloat valueLabelW = 70;
         lockBtn.frame = CGRectMake(cellW - lockBtnW - 8, 11, lockBtnW, 30);
         viewBtn.frame = CGRectMake(cellW - lockBtnW - viewBtnW - 12, 11, viewBtnW, 30);
@@ -802,7 +802,7 @@ static VLMemResultsImpl *g_memResults = nil;
     }
     
     // Watch 按钮 (仅越狱环境显示, String模式下隐藏)
-    if (!isStringType) watchBtn.hidden = ![VLDebugEngine isAvailable];
+    if (!isStringType) watchBtn.hidden = ![VLLDDebugEngine isAvailable];
     if (!watchBtn.hidden) {
         [watchBtn setTitle:VL(@"Watch_Btn") forState:UIControlStateNormal];
         [watchBtn setTitleColor:[[UIColor cyanColor] colorWithAlphaComponent:0.7] forState:UIControlStateNormal];
@@ -883,10 +883,10 @@ static VLMemResultsImpl *g_memResults = nil;
     if (!addrNum) return;
     uint64_t address = [addrNum unsignedLongLongValue];
     NSLog(@"[VLDebug-ObjC] calling addWatchForAddress: 0x%llX", address);
-    [VLWatchOverlay addWatchForAddress:address];
+    [VLLDWatchOverlay addWatchForAddress:address];
     // 自动打开断点监控面板，让用户能看到断点列表
-    if (![VLWatchOverlay isVisible]) {
-        [VLWatchOverlay show];
+    if (![VLLDWatchOverlay isVisible]) {
+        [VLLDWatchOverlay show];
     }
 }
 
@@ -897,7 +897,7 @@ static VLMemResultsImpl *g_memResults = nil;
     uint64_t address = [addrNum unsignedLongLongValue];
     
     // 打开内存浏览器并跳转到该地址
-    [VLMemoryBrowserVC showWithAddress:address];
+    [VLLDMemoryBrowserVC showWithAddress:address];
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
@@ -940,7 +940,7 @@ static VLMemResultsImpl *g_memResults = nil;
     }];
     [ac addAction:[UIAlertAction actionWithTitle:VL(@"Alert_Cancel") style:UIAlertActionStyleCancel handler:nil]];
     VMemDataType itemType = [self displayTypeForItem:item];
-    VLMemWriteUndoItem *undo = [[VMemEngine shared] lastManualWriteUndoForAddress:item.address type:itemType];
+    VLLDMemWriteUndoItem *undo = [[VMemEngine shared] lastManualWriteUndoForAddress:item.address type:itemType];
     if (undo) {
         NSString *undoTitle = [NSString stringWithFormat:@"%@: %@", VL(@"Undo_Last_Modify"), undo.oldValue ?: @""];
         [ac addAction:[UIAlertAction actionWithTitle:undoTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
@@ -987,28 +987,28 @@ static VLMemResultsImpl *g_memResults = nil;
 @end
 
 
-#pragma mark - VLMemResults
+#pragma mark - VLLDMemResults
 
-@implementation VLMemResults
+@implementation VLLDMemResults
 
 + (void)show {
     UIWindow *w = GetSafeWindow();
     if (!w) return;
-    [[VLMemResultsImpl shared] showInWindow:w];
+    [[VLLDMemResultsImpl shared] showInWindow:w];
 }
 
 + (void)showMinimized {
     UIWindow *w = GetSafeWindow();
     if (!w) return;
-    [[VLMemResultsImpl shared] showMinimizedInWindow:w];
+    [[VLLDMemResultsImpl shared] showMinimizedInWindow:w];
 }
 
 + (void)hide {
-    [[VLMemResultsImpl shared] hide];
+    [[VLLDMemResultsImpl shared] hide];
 }
 
 + (void)toggle {
-    VLMemResultsImpl *impl = [VLMemResultsImpl shared];
+    VLLDMemResultsImpl *impl = [VLLDMemResultsImpl shared];
     if ([impl isVisible]) {
         [impl hide];
     } else {
@@ -1017,18 +1017,18 @@ static VLMemResultsImpl *g_memResults = nil;
 }
 
 + (BOOL)isVisible {
-    return [[VLMemResultsImpl shared] isVisible];
+    return [[VLLDMemResultsImpl shared] isVisible];
 }
 
 + (void)reloadData {
-    [[VLMemResultsImpl shared] loadResults];
+    [[VLLDMemResultsImpl shared] loadResults];
 }
 
 + (void)notifyResultsUpdated {
     NSUInteger count = [VMemEngine shared].resultCount;
     if (count > 0) {
         if ([[NSUserDefaults standardUserDefaults] boolForKey:@"Vanson_MemResults_Enabled"]) {
-            [VLMemResults show];
+            [VLLDMemResults show];
         }
         if ([self isVisible]) {
             [self reloadData];

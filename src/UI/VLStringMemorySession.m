@@ -26,10 +26,10 @@ static NSUInteger StringScalarSize(const uint8_t *p, NSUInteger remaining) {
   return n;
 }
 
-@implementation VLStringMemoryRecord
+@implementation VLLDStringMemoryRecord
 @end
 
-@interface VLStringMemorySession ()
+@interface VLLDStringMemorySession ()
 @property(nonatomic) uint64_t address;
 @property(nonatomic, copy) NSData *originalBytes;
 @property(nonatomic, copy) NSString *originalText;
@@ -40,7 +40,7 @@ static NSUInteger StringScalarSize(const uint8_t *p, NSUInteger remaining) {
 @property(nonatomic, strong) NSMutableArray<NSMutableDictionary *> *undoItems;
 @end
 
-@implementation VLStringMemorySession
+@implementation VLLDStringMemorySession
 
 - (instancetype)init {
   if ((self = [super init])) _undoItems = [NSMutableArray array];
@@ -153,7 +153,7 @@ static NSUInteger StringScalarSize(const uint8_t *p, NSUInteger remaining) {
   return YES;
 }
 
-- (NSArray<VLStringMemoryRecord *> *)records {
+- (NSArray<VLLDStringMemoryRecord *> *)records {
   NSMutableArray *result = [NSMutableArray array];
   const uint8_t *p = (const uint8_t *)self.contextData.bytes;
   NSUInteger total = self.contextData.length, i = 0;
@@ -162,7 +162,7 @@ static NSUInteger StringScalarSize(const uint8_t *p, NSUInteger remaining) {
     if (!n) { i++; continue; }
     NSUInteger start = i;
     do { i += n; } while (i < total && (n = StringScalarSize(p + i, total - i)));
-    VLStringMemoryRecord *record = [VLStringMemoryRecord new];
+    VLLDStringMemoryRecord *record = [VLLDStringMemoryRecord new];
     record.address = self.contextStart + start;
     record.terminated = i < total && p[i] == 0;
     record.bytes = [self.contextData subdataWithRange:NSMakeRange(start, i - start + (record.terminated ? 1 : 0))];

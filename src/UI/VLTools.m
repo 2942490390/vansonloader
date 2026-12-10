@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.3 - VLTools 实现
+ * VansonLoader L2.3 - VLLDTools 实现
  * 优化: 排版、动画、视觉效果
  */
 
@@ -25,9 +25,9 @@ static NSString *const kTouchPassthroughKey = @"Vanson_TouchPassthrough";
 static UITextField *g_intervalField = nil;
 static UIButton *g_btnStartClicker = nil;
 
-#pragma mark - VLTools
+#pragma mark - VLLDTools
 
-@implementation VLTools
+@implementation VLLDTools
 
 static NSString *const kLangKey = @"Vanson_Language_Setting";
 
@@ -482,7 +482,7 @@ static NSString *const kLangKey = @"Vanson_Language_Setting";
 
 + (void)openFileBrowser {
   UIWindow *w = GetSafeWindow();
-  if (w) [VLFileBrowserVC showFromWindow:w];
+  if (w) [VLLDFileBrowserVC showFromWindow:w];
 }
 
 + (void)onTouchModeToggle:(UISwitch *)toggle {
@@ -506,16 +506,16 @@ static NSString *const kLangKey = @"Vanson_Language_Setting";
 
 @end
 
-#pragma mark - VLTargetView
+#pragma mark - VLLDTargetView
 
-@interface VLTargetView : UIView
+@interface VLLDTargetView : UIView
 @property(nonatomic, assign) NSInteger index;
 @property(nonatomic, strong) UILabel *indexLabel;
 - (instancetype)initWithIndex:(NSInteger)idx center:(CGPoint)center;
 - (void)animateTap;
 @end
 
-@implementation VLTargetView
+@implementation VLLDTargetView
 
 - (instancetype)initWithIndex:(NSInteger)idx center:(CGPoint)center {
   self = [super initWithFrame:CGRectMake(0, 0, 36, 36)];
@@ -606,14 +606,14 @@ static NSString *const kLangKey = @"Vanson_Language_Setting";
 
 @end
 
-#pragma mark - VLClickerManager
+#pragma mark - VLLDClickerManager
 
-@interface VLClickerManager ()
+@interface VLLDClickerManager ()
 @property(nonatomic, strong) NSTimer *timer;
 @property(nonatomic, assign) NSInteger currentIndex;
 @end
 
-@implementation VLClickerManager
+@implementation VLLDClickerManager
 
 + (instancetype)shared {
   static VClickerManager *s;
@@ -628,7 +628,7 @@ static NSString *const kLangKey = @"Vanson_Language_Setting";
   if (!g_clickPoints)
     g_clickPoints = [NSMutableArray array];
   UIWindow *w = GetSafeWindow();
-  VLTargetView *v = [[VLTargetView alloc] initWithIndex:g_clickPoints.count + 1
+  VLLDTargetView *v = [[VLLDTargetView alloc] initWithIndex:g_clickPoints.count + 1
                                                center:w.center];
   [w addSubview:v];
   [w bringSubviewToFront:v];
@@ -637,7 +637,7 @@ static NSString *const kLangKey = @"Vanson_Language_Setting";
 
 - (void)removeLastPoint {
   if (g_clickPoints.count > 0) {
-    VLTargetView *v = [g_clickPoints lastObject];
+    VLLDTargetView *v = [g_clickPoints lastObject];
 
     // 消失动画
     [UIView animateWithDuration:0.2
@@ -717,7 +717,7 @@ static NSString *const kLangKey = @"Vanson_Language_Setting";
   if (_currentIndex >= g_clickPoints.count)
     _currentIndex = 0;
 
-  VLTargetView *target = g_clickPoints[_currentIndex];
+  VLLDTargetView *target = g_clickPoints[_currentIndex];
   [target animateTap];
   [self touchAt:target.center];
   _currentIndex++;
@@ -729,7 +729,7 @@ static NSString *const kLangKey = @"Vanson_Language_Setting";
     return;
 
   UIView *targetView = [window hitTest:point withEvent:nil];
-  if (!targetView || [targetView isKindOfClass:[VLTargetView class]]) {
+  if (!targetView || [targetView isKindOfClass:[VLLDTargetView class]]) {
     targetView = window.rootViewController.view;
   }
   if (!targetView)
@@ -775,9 +775,9 @@ static NSString *const kLangKey = @"Vanson_Language_Setting";
 
 @end
 
-#pragma mark - VLDumpManager
+#pragma mark - VLLDDumpManager
 
-@implementation VLDumpManager
+@implementation VLLDDumpManager
 
 + (void)dumpUnityFiles {
   showToast(VL(@"Msg_Scanning"));

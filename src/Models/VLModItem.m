@@ -4,7 +4,7 @@
 
 #import "VLModItem.h"
 
-@implementation VLModItem
+@implementation VLLDModItem
 
 + (BOOL)supportsSecureCoding {
   return YES;
@@ -169,7 +169,7 @@
 + (instancetype)fromDictionary:(NSDictionary *)dict {
   if (!dict || ![dict isKindOfClass:[NSDictionary class]]) return nil;
 
-  VLModItem *item = [[VLModItem alloc] init];
+  VLLDModItem *item = [[VLLDModItem alloc] init];
 
   item.uniqueId = dict[@"uniqueId"] ?: [[NSUUID UUID] UUIDString];
   item.note = dict[@"note"];

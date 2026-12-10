@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.3 - VLDockBadge 实现
+ * VansonLoader L2.3 - VLLDDockBadge 实现
  * 可拖动的缩小角标组件
  */
 
@@ -10,7 +10,7 @@ static CGRect VLDockSafeFrame(UIView *view) {
     return view ? VLSafeBoundsForView(view) : CGRectZero;
 }
 
-@interface VLDockBadge ()
+@interface VLLDDockBadge ()
 @property (nonatomic, strong) UILabel *iconLabel;
 @property (nonatomic, strong) UIImageView *iconImageView;
 @property (nonatomic, assign) CGPoint dragStartPoint;
@@ -27,10 +27,10 @@ static CGRect VLDockSafeFrame(UIView *view) {
 static BOOL g_occupiedSlots[MAX_SLOTS] = {NO};
 static NSLock *g_slotLock = nil;
 
-@implementation VLDockBadge
+@implementation VLLDDockBadge
 
 + (void)initialize {
-    if (self == [VLDockBadge class]) {
+    if (self == [VLLDDockBadge class]) {
         g_slotLock = [[NSLock alloc] init];
     }
 }
@@ -212,7 +212,7 @@ static NSLock *g_slotLock = nil;
         
         // 边界限制（避开灵动岛）
         CGRect safeFrame = VLDockSafeFrame(self.superview);
-        CGFloat safeTop = [VLDockBadge safeTopMargin];
+        CGFloat safeTop = [VLLDDockBadge safeTopMargin];
         
         newCenter.x = MAX(CGRectGetMinX(safeFrame) + 22,
                           MIN(CGRectGetMaxX(safeFrame) - 22, newCenter.x));
@@ -233,7 +233,7 @@ static NSLock *g_slotLock = nil;
     if (!self.superview) return;
     
     CGRect safeFrame = VLDockSafeFrame(self.superview);
-    CGFloat safeTop = [VLDockBadge safeTopMargin];
+    CGFloat safeTop = [VLLDDockBadge safeTopMargin];
     
     // 吸附到最近的边缘
     CGFloat targetX;
@@ -323,7 +323,7 @@ static NSLock *g_slotLock = nil;
     if (!parentView) return;
     
     CGRect safeFrame = VLDockSafeFrame(parentView);
-    CGFloat safeTop = [VLDockBadge safeTopMargin];
+    CGFloat safeTop = [VLLDDockBadge safeTopMargin];
     
     // 决定显示在左边还是右边
     CGFloat badgeX = (position.x < CGRectGetMidX(safeFrame))
@@ -364,20 +364,20 @@ static NSLock *g_slotLock = nil;
     
     // 释放旧槽位
     if (_slotIndex >= 0) {
-        [VLDockBadge releaseSlot:_slotIndex];
+        [VLLDDockBadge releaseSlot:_slotIndex];
     }
     
     // 获取新槽位
-    _slotIndex = [VLDockBadge acquireSlot];
+    _slotIndex = [VLLDDockBadge acquireSlot];
     if (_slotIndex < 0) {
         // 没有可用槽位，使用默认位置
-        [self showAtPosition:CGPointMake(parentView.bounds.size.width - 22, [VLDockBadge safeTopMargin] + 22) inView:parentView];
+        [self showAtPosition:CGPointMake(parentView.bounds.size.width - 22, [VLLDDockBadge safeTopMargin] + 22) inView:parentView];
         return;
     }
     
     CGRect safeFrame = VLDockSafeFrame(parentView);
     CGFloat badgeX = CGRectGetMaxX(safeFrame) - 22;
-    CGFloat badgeY = MIN([VLDockBadge yPositionForSlot:_slotIndex], CGRectGetMaxY(safeFrame) - 22);
+    CGFloat badgeY = MIN([VLLDDockBadge yPositionForSlot:_slotIndex], CGRectGetMaxY(safeFrame) - 22);
     
     self.center = CGPointMake(badgeX, badgeY);
     _lastPosition = self.center;
@@ -405,7 +405,7 @@ static NSLock *g_slotLock = nil;
     
     // 释放槽位
     if (_slotIndex >= 0) {
-        [VLDockBadge releaseSlot:_slotIndex];
+        [VLLDDockBadge releaseSlot:_slotIndex];
         _slotIndex = -1;
     }
     

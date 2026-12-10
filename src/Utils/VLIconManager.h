@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.3 - VLIconManager
+ * VansonLoader L2.3 - VLLDIconManager
  * 统一图标管理器
  * 使用 IC(@"icon_name") 宏获取图标
  */
@@ -9,9 +9,9 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // 便捷宏：IC(@"icon_name") 获取 UIImage
-#define IC(name) [VLIconManager imageForKey:name]
+#define IC(name) [VLLDIconManager imageForKey:name]
 
-@interface VLIconManager : NSObject
+@interface VLLDIconManager : NSObject
 
 /// 根据 key 获取图标 UIImage
 + (nullable UIImage *)imageForKey:(NSString *)key;

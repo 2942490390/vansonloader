@@ -14,16 +14,16 @@
 extern "C" UIWindow *GetSafeWindow(void);
 extern "C" void showToast(NSString *msg);
 
-@interface VLScriptManager ()
+@interface VLLDScriptManager ()
 @property (nonatomic, strong) JSContext *context;
 @property (nonatomic, strong) NSMutableString *consoleLog;
 @property (nonatomic, assign) uint64_t scriptBaseAddress;
 @end
 
-@implementation VLScriptManager
+@implementation VLLDScriptManager
 
 + (instancetype)shared {
-    static VLScriptManager *s;
+    static VLLDScriptManager *s;
     static dispatch_once_t once;
     dispatch_once(&once, ^{ s = [self new]; });
     return s;

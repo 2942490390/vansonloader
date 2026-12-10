@@ -62,7 +62,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
     return text;
 }
 
-@implementation VPanelImpl (Toolbox)
+@implementation VLLDPanelImpl (Toolbox)
 
 #pragma mark - Toolbox Page Setup
 
@@ -82,7 +82,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
     [subTabBar addSubview:subSep];
     [self.pageToolbox addSubview:subTabBar];
 
-    BOOL hasWatch = [VLDebugEngine isAvailable];
+    BOOL hasWatch = [VLLDDebugEngine isAvailable];
     NSMutableArray *subTitles = [NSMutableArray array];
     NSMutableArray *subMapping = [NSMutableArray array];
 
@@ -586,11 +586,11 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
     if (isHex) {
         uint64_t offset = [offsetNum unsignedLongLongValue];
         NSString *origHex = nil;
-        BOOL ok = [[VLDebugEngine shared] applyPatchAtOffset:offset hexCode:stripped
+        BOOL ok = [[VLLDDebugEngine shared] applyPatchAtOffset:offset hexCode:stripped
                                                   moduleName:self.watchInspectHit.imageName backupOriginal:&origHex];
         if (ok) {
             showToast(VL(@"Inspector_Patched"));
-            self.watchInspectLines = [[VLDebugEngine shared] disassembleFunctionAt:self.watchInspectHit.pc
+            self.watchInspectLines = [[VLLDDebugEngine shared] disassembleFunctionAt:self.watchInspectHit.pc
                                                                    moduleName:self.watchInspectHit.imageName];
             [self.watchInspectTable reloadData];
             [self rebuildWatchInspectToolbar];
@@ -639,10 +639,10 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
 
     if (!g_rvaItems) g_rvaItems = [NSMutableArray array];
 
-    VLModItem *existing = nil;
+    VLLDModItem *existing = nil;
     NSInteger existingIdx = NSNotFound;
     for (NSInteger i = 0; i < (NSInteger)g_rvaItems.count; i++) {
-        VLModItem *p = g_rvaItems[i];
+        VLLDModItem *p = g_rvaItems[i];
         if (p.type == VModTypeRVA &&
             [p.moduleName isEqualToString:self.watchInspectHit.imageName] &&
             p.rvaOffset == offset) {
@@ -650,7 +650,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
         }
     }
 
-    VLModItem *item = [[VLModItem alloc] init];
+    VLLDModItem *item = [[VLLDModItem alloc] init];
     item.type = VModTypeRVA;
     item.uniqueId = existing ? existing.uniqueId : [[NSUUID UUID] UUIDString];
     item.note = [NSString stringWithFormat:@"[Inspector] %@ + 0x%llX %@",
@@ -728,7 +728,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
         NSMutableDictionary *item = self.browserMemoryData[indexPath.row];
         uint64_t addr = [item[@"addr"] unsignedLongLongValue];
         NSString *oldVal = item[@"value"] ?: @"";
-        NSString *newVal = [[VLMemEngine shared] readAddress:addr type:type] ?: @"??";
+        NSString *newVal = [[VLLDMemEngine shared] readAddress:addr type:type] ?: @"??";
 
         item[@"type"] = @(type);
         if (![oldVal isEqualToString:newVal]) {
@@ -751,7 +751,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
     VMemDataType type = [self browserCurrentType];
     for (NSMutableDictionary *item in self.browserMemoryData) {
         uint64_t addr = [item[@"addr"] unsignedLongLongValue];
-        NSString *newVal = [[VLMemEngine shared] readAddress:addr type:type] ?: @"??";
+        NSString *newVal = [[VLLDMemEngine shared] readAddress:addr type:type] ?: @"??";
         item[@"value"] = newVal;
         item[@"type"] = @(type);
     }
@@ -977,7 +977,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
 
     for (int i = 0; i <= totalRows; i++) {
         uint64_t addr = self.browserMinAddr + (i * self.browserTypeSize);
-        NSString *val = [[VLMemEngine shared] readAddress:addr type:type];
+        NSString *val = [[VLLDMemEngine shared] readAddress:addr type:type];
         [self.browserMemoryData addObject:[@{
             @"addr": @(addr),
             @"value": val ?: @"??",
@@ -1024,13 +1024,13 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
         if (next) {
             for (int i = 1; i <= count; i++) {
                 uint64_t addr = self.browserMaxAddr + (i * self.browserTypeSize);
-                NSString *val = [[VLMemEngine shared] readAddress:addr type:type];
+                NSString *val = [[VLLDMemEngine shared] readAddress:addr type:type];
                 [newRows addObject:[@{@"addr": @(addr), @"value": val ?: @"??", @"type": @(type)} mutableCopy]];
             }
         } else {
             for (int i = count; i >= 1; i--) {
                 uint64_t addr = self.browserMinAddr - (i * self.browserTypeSize);
-                NSString *val = [[VLMemEngine shared] readAddress:addr type:type];
+                NSString *val = [[VLLDMemEngine shared] readAddress:addr type:type];
                 [newRows addObject:[@{@"addr": @(addr), @"value": val ?: @"??", @"type": @(type)} mutableCopy]];
             }
         }
@@ -1226,7 +1226,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
                                                         preferredStyle:UIAlertControllerStyleAlert];
     [ac addAction:[UIAlertAction actionWithTitle:VL(@"Alert_Cancel") style:UIAlertActionStyleCancel handler:nil]];
     [ac addAction:[UIAlertAction actionWithTitle:VL(@"Alert_Confirm") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
-        [[VLDebugEngine shared] removeAllWatchpoints];
+        [[VLLDDebugEngine shared] removeAllWatchpoints];
         [self.watchHits removeAllObjects];
         self.watchSelectedSlot = -1;
         [self.watchSlotTable reloadData];
@@ -1249,7 +1249,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
         NSString *addrStr = ac.textFields.firstObject.text;
         if (addrStr.length > 0) {
             uint64_t addr = strtoull([addrStr UTF8String], NULL, 16);
-            [VLWatchOverlay addWatchForAddress:addr];
+            [VLLDWatchOverlay addWatchForAddress:addr];
         }
     }]];
     [[GetSafeWindow() rootViewController] presentViewController:ac animated:YES completion:nil];
@@ -1285,7 +1285,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
     return cell;
 }
 
-- (UITableViewCell *)tbMemCellForItem:(VLPanelMemItem *)item {
+- (UITableViewCell *)tbMemCellForItem:(VLLDPanelMemItem *)item {
     static NSString *cellId = @"TbMemCell";
     UITableViewCell *cell = [self.tbTable dequeueReusableCellWithIdentifier:cellId];
     if (!cell) {
@@ -1327,7 +1327,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
 
     CGFloat cw = self.tbTable.bounds.size.width - 4;
     CGFloat btnW = 36;
-    BOOL hasWatch = [VLDebugEngine isAvailable];
+    BOOL hasWatch = [VLLDDebugEngine isAvailable];
     CGFloat btnsW = hasWatch ? (btnW * 3 + 6) : (btnW * 2 + 3);
 
     NSString *val = [[VMemEngine shared] readAddress:item.address type:item.dataType];
@@ -1418,13 +1418,13 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
     }
 
     uint32_t idx = (uint32_t)row;
-    VLDebugEngine *engine = [VLDebugEngine shared];
+    VLLDDebugEngine *engine = [VLLDDebugEngine shared];
     BOOL active = [engine isSlotActive:idx];
     BOOL selected = (self.watchSelectedSlot == idx);
 
     if (active) {
         uint64_t addr = [engine slotAddress:idx];
-        NSArray<VLWatchHit *> *hits = [engine hitsForSlot:idx];
+        NSArray<VLLDWatchHit *> *hits = [engine hitsForSlot:idx];
         cell.textLabel.text = [NSString stringWithFormat:@"[%u] 0x%llX", idx, addr];
         cell.textLabel.textColor = accent;
         cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ %lu", VL(@"Watch_Hits"), (unsigned long)hits.count];
@@ -1454,9 +1454,9 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
 
 - (UITableViewCell *)watchFusionHitCellForRow:(NSInteger)row {
     UIColor *accent = [UIColor cyanColor];
-    NSArray<VLWatchHit *> *hits;
+    NSArray<VLLDWatchHit *> *hits;
     if (self.watchSelectedSlot >= 0) {
-        hits = [[VLDebugEngine shared] hitsForSlot:(uint32_t)self.watchSelectedSlot];
+        hits = [[VLLDDebugEngine shared] hitsForSlot:(uint32_t)self.watchSelectedSlot];
     } else {
         hits = self.watchHits;
     }
@@ -1483,7 +1483,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
     }
 
     if (row < (NSInteger)hits.count) {
-        VLWatchHit *hit = hits[row];
+        VLLDWatchHit *hit = hits[row];
         cell.textLabel.text = [NSString stringWithFormat:@"%@ + 0x%llX", hit.imageName, hit.offset];
         cell.detailTextLabel.text = [NSString stringWithFormat:@"PC: 0x%llX | Val: %llu (0x%llX)",
                                      hit.pc, hit.newValue, hit.newValue];
@@ -1503,13 +1503,13 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
 }
 
 - (void)onWatchInspectHit:(UIButton *)sender {
-    VLWatchHit *hit = objc_getAssociatedObject(sender, "hitObj");
+    VLLDWatchHit *hit = objc_getAssociatedObject(sender, "hitObj");
     if (hit) [self openCodeInspectorForHit:hit];
 }
 
-- (void)openCodeInspectorForHit:(VLWatchHit *)hit {
+- (void)openCodeInspectorForHit:(VLLDWatchHit *)hit {
     self.watchInspectHit = hit;
-    self.watchInspectLines = [[VLDebugEngine shared] disassembleFunctionAt:hit.pc moduleName:hit.imageName];
+    self.watchInspectLines = [[VLLDDebugEngine shared] disassembleFunctionAt:hit.pc moduleName:hit.imageName];
     self.watchNavState = 1;
     [self layoutWatchFusionForInspector];
 }
@@ -1517,7 +1517,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
 - (void)onWatchDeleteSlot:(UIButton *)sender {
     NSNumber *idx = objc_getAssociatedObject(sender, "slotIdx");
     if (!idx) return;
-    [[VLDebugEngine shared] removeWatchpoint:[idx unsignedIntValue]];
+    [[VLLDDebugEngine shared] removeWatchpoint:[idx unsignedIntValue]];
     if (self.watchSelectedSlot == [idx integerValue]) self.watchSelectedSlot = -1;
     [self.watchSlotTable reloadData]; [self.watchHitTable reloadData];
     showToast(VL(@"Watch_Removed"));
@@ -1635,7 +1635,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
     if (!addrNum) return;
     uint64_t address = [addrNum unsignedLongLongValue];
 
-    for (VLPanelMemItem *mi in self.tbMemResults) {
+    for (VLLDPanelMemItem *mi in self.tbMemResults) {
         if (mi.address == address) {
             mi.isLocked = !mi.isLocked;
             NSNumber *addrKey = @(address);
@@ -1658,7 +1658,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
 
 #pragma mark - Toolbox Item Actions
 
-- (void)showTbMemItemActions:(VLPanelMemItem *)item atIndex:(NSUInteger)idx {
+- (void)showTbMemItemActions:(VLLDPanelMemItem *)item atIndex:(NSUInteger)idx {
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:@"0x%llX", item.address] message:nil preferredStyle:UIAlertControllerStyleActionSheet];
 
     [ac addAction:[UIAlertAction actionWithTitle:VL(@"Btn_Modify") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {

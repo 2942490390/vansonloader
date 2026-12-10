@@ -10,17 +10,17 @@
 #import "../Utils/VLLocalization.h"
 
 // 全局数据源 (在 Tweak.x 中定义)
-extern NSMutableArray<VLModItem *> *g_ptrItems;
-extern NSMutableArray<VLModItem *> *g_rvaItems;
-extern NSMutableArray<VLModItem *> *g_sigItems;
+extern NSMutableArray<VLLDModItem *> *g_ptrItems;
+extern NSMutableArray<VLLDModItem *> *g_rvaItems;
+extern NSMutableArray<VLLDModItem *> *g_sigItems;
 
-@implementation VLModEngine
+@implementation VLLDModEngine
 
 + (instancetype)shared {
-  static VLModEngine *instance;
+  static VLLDModEngine *instance;
   static dispatch_once_t onceToken;
   dispatch_once(&onceToken, ^{
-    instance = [[VLModEngine alloc] init];
+    instance = [[VLLDModEngine alloc] init];
   });
   return instance;
 }

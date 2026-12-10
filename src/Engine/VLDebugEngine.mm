@@ -17,25 +17,25 @@ using namespace vcore;
 
 extern "C" void VLDebugSetLogPath(const char *path);
 
-#pragma mark - VLStackFrame
+#pragma mark - VLLDStackFrame
 
-@implementation VLStackFrame
+@implementation VLLDStackFrame
 @end
 
-#pragma mark - VLWatchHit
+#pragma mark - VLLDWatchHit
 
-@implementation VLWatchHit
+@implementation VLLDWatchHit
 @end
 
-#pragma mark - VLDebugEngine
+#pragma mark - VLLDDebugEngine
 
-@implementation VLDebugEngine
+@implementation VLLDDebugEngine
 
 + (instancetype)shared {
-    static VLDebugEngine *instance;
+    static VLLDDebugEngine *instance;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        instance = [[VLDebugEngine alloc] init];
+        instance = [[VLLDDebugEngine alloc] init];
     });
     return instance;
 }
@@ -102,12 +102,12 @@ extern "C" void VLDebugSetLogPath(const char *path);
 
 #pragma mark - Hit Records
 
-- (NSArray<VLWatchHit *> *)hitsForSlot:(uint32_t)index {
+- (NSArray<VLLDWatchHit *> *)hitsForSlot:(uint32_t)index {
     auto &cppHits = DebugCore::inst().getHits(index);
     NSMutableArray *result = [NSMutableArray arrayWithCapacity:cppHits.size()];
     
     for (auto &h : cppHits) {
-        VLWatchHit *hit = [[VLWatchHit alloc] init];
+        VLLDWatchHit *hit = [[VLLDWatchHit alloc] init];
         hit.slotIndex = h.wpIndex;
         hit.pc = h.pc;
         hit.address = h.address;
@@ -116,9 +116,9 @@ extern "C" void VLDebugSetLogPath(const char *path);
         hit.offset = h.offset;
         hit.timestamp = h.timestamp;
         
-        NSMutableArray<VLStackFrame *> *frames = [NSMutableArray array];
+        NSMutableArray<VLLDStackFrame *> *frames = [NSMutableArray array];
         for (auto &f : h.stackTrace) {
-            VLStackFrame *frame = [[VLStackFrame alloc] init];
+            VLLDStackFrame *frame = [[VLLDStackFrame alloc] init];
             frame.pc = f.pc;
             frame.imageName = [NSString stringWithUTF8String:f.imageName.c_str()];
             frame.imageBase = f.imageBase;
@@ -149,7 +149,7 @@ extern "C" void VLDebugSetLogPath(const char *path);
             __strong __typeof__(weakSelf) strongSelf = weakSelf;
             if (!strongSelf || !strongSelf.hitCallback) return;
             
-            VLWatchHit *hit = [[VLWatchHit alloc] init];
+            VLLDWatchHit *hit = [[VLLDWatchHit alloc] init];
             hit.slotIndex = h.wpIndex;
             hit.pc = h.pc;
             hit.address = h.address;

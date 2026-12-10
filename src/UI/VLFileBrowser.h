@@ -8,7 +8,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface VLFileBrowserVC : NSObject
+@interface VLLDFileBrowserVC : NSObject
 + (void)showFromWindow:(UIWindow *)window;
 + (void)showMinimized;
 + (void)hide;

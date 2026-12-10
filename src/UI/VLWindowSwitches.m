@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.3 - VLWindowSwitches 实现
+ * VansonLoader L2.3 - VLLDWindowSwitches 实现
  * 窗口开关管理页面 - 直接显示/隐藏窗口
  * 支持窗口状态持久化
  */
@@ -23,12 +23,12 @@ NSString * const VLWindowDidCloseNotification = @"VLWindowDidCloseNotification";
 // 持久化 key
 static NSString * const kWindowStatesKey = @"VLWindowStates";
 
-#pragma mark - VLWindowSwitches
+#pragma mark - VLLDWindowSwitches
 
-@implementation VLWindowSwitches
+@implementation VLLDWindowSwitches
 
 + (void)initialize {
-    if (self == [VLWindowSwitches class]) {
+    if (self == [VLLDWindowSwitches class]) {
         // 监听窗口关闭通知
         [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(onWindowClosed:)
@@ -69,17 +69,17 @@ static NSString * const kWindowStatesKey = @"VLWindowStates";
     // 恢复之前打开的窗口（以最小化状态）
     if ([self loadWindowState:1001] || [self loadWindowState:1004]) {
         // 内存调试和搜索结果是双生的
-        [VLMemorySearchVC showMinimized];
-        [VLMemResults showMinimized];
+        [VLLDMemorySearchVC showMinimized];
+        [VLLDMemResults showMinimized];
     }
     if ([self loadWindowState:1002]) {
-        [VLToolbox showMinimized];
+        [VLLDToolbox showMinimized];
     }
     if ([self loadWindowState:1003]) {
-        [VLMemoryBrowserVC showMinimized];
+        [VLLDMemoryBrowserVC showMinimized];
     }
-    if ([self loadWindowState:1005] && [VLDebugEngine isAvailable]) {
-        [VLWatchOverlay showMinimized];
+    if ([self loadWindowState:1005] && [VLLDDebugEngine isAvailable]) {
+        [VLLDWatchOverlay showMinimized];
     }
 }
 
@@ -134,7 +134,7 @@ static NSString * const kWindowStatesKey = @"VLWindowStates";
     // ═══════════════════════════════════════════
     // 4. 硬件断点监控 (仅越狱环境)
     // ═══════════════════════════════════════════
-    if ([VLDebugEngine isAvailable]) {
+    if ([VLLDDebugEngine isAvailable]) {
         [self createCompactWindowRow:VL(@"Watch_Title")
                                width:boxWidth
                                   at:y
@@ -160,7 +160,7 @@ static NSString * const kWindowStatesKey = @"VLWindowStates";
     row.layer.borderColor = [[UIColor cyanColor] colorWithAlphaComponent:0.2].CGColor;
     [container addSubview:row];
     
-    // 图标 (使用 VLIconManager)
+    // 图标 (使用 VLLDIconManager)
     NSString *iconKey = nil;
     switch (tag) {
         case 1001: iconKey = @"memory_debug"; break;
@@ -207,11 +207,11 @@ static NSString * const kWindowStatesKey = @"VLWindowStates";
     BOOL savedState = [self loadWindowState:tag];
     BOOL isWindowVisible = NO;
     switch (tag) {
-        case 1001: isWindowVisible = [VLMemorySearchVC isVisible]; break;
-        case 1004: isWindowVisible = [VLMemResults isVisible]; break;
-        case 1002: isWindowVisible = [VLToolbox isVisible]; break;
-        case 1003: isWindowVisible = [VLMemoryBrowserVC isVisible]; break;
-        case 1005: isWindowVisible = [VLWatchOverlay isVisible]; break;
+        case 1001: isWindowVisible = [VLLDMemorySearchVC isVisible]; break;
+        case 1004: isWindowVisible = [VLLDMemResults isVisible]; break;
+        case 1002: isWindowVisible = [VLLDToolbox isVisible]; break;
+        case 1003: isWindowVisible = [VLLDMemoryBrowserVC isVisible]; break;
+        case 1005: isWindowVisible = [VLLDWatchOverlay isVisible]; break;
     }
     // 如果持久化状态为开，或者窗口可见，则开关打开
     toggle.on = savedState || isWindowVisible;
@@ -251,29 +251,29 @@ static NSString * const kWindowStatesKey = @"VLWindowStates";
         // 先打开的在上面（槽位靠前）
         switch (toggle.tag) {
             case 1001: // 内存调试
-                [VLMemorySearchVC showMinimized]; // 内存调试先开（在上）
-                [VLMemResults showMinimized];     // 搜索结果后开（在下）
+                [VLLDMemorySearchVC showMinimized]; // 内存调试先开（在上）
+                [VLLDMemResults showMinimized];     // 搜索结果后开（在下）
                 [self syncToggle:1004 inContainer:container toState:YES];
                 [self saveWindowState:1001 isOpen:YES];
                 [self saveWindowState:1004 isOpen:YES];
                 break;
             case 1004: // 搜索结果
-                [VLMemorySearchVC showMinimized];
-                [VLMemResults showMinimized];
+                [VLLDMemorySearchVC showMinimized];
+                [VLLDMemResults showMinimized];
                 [self syncToggle:1001 inContainer:container toState:YES];
                 [self saveWindowState:1001 isOpen:YES];
                 [self saveWindowState:1004 isOpen:YES];
                 break;
             case 1002:
-                [VLToolbox showMinimized];
+                [VLLDToolbox showMinimized];
                 [self saveWindowState:1002 isOpen:YES];
                 break;
             case 1003:
-                [VLMemoryBrowserVC showMinimized];
+                [VLLDMemoryBrowserVC showMinimized];
                 [self saveWindowState:1003 isOpen:YES];
                 break;
             case 1005:
-                [VLWatchOverlay showMinimized];
+                [VLLDWatchOverlay showMinimized];
                 [self saveWindowState:1005 isOpen:YES];
                 break;
         }
@@ -281,29 +281,29 @@ static NSString * const kWindowStatesKey = @"VLWindowStates";
         // 关闭窗口
         switch (toggle.tag) {
             case 1001: // 内存调试
-                [VLMemorySearchVC hide];
-                [VLMemResults hide]; // 双生：同时关闭搜索结果
+                [VLLDMemorySearchVC hide];
+                [VLLDMemResults hide]; // 双生：同时关闭搜索结果
                 [self syncToggle:1004 inContainer:container toState:NO];
                 [self saveWindowState:1001 isOpen:NO];
                 [self saveWindowState:1004 isOpen:NO];
                 break;
             case 1004: // 搜索结果
-                [VLMemResults hide];
-                [VLMemorySearchVC hide]; // 双生：同时关闭内存调试
+                [VLLDMemResults hide];
+                [VLLDMemorySearchVC hide]; // 双生：同时关闭内存调试
                 [self syncToggle:1001 inContainer:container toState:NO];
                 [self saveWindowState:1001 isOpen:NO];
                 [self saveWindowState:1004 isOpen:NO];
                 break;
             case 1002:
-                [VLToolbox hide];
+                [VLLDToolbox hide];
                 [self saveWindowState:1002 isOpen:NO];
                 break;
             case 1003:
-                [VLMemoryBrowserVC hide];
+                [VLLDMemoryBrowserVC hide];
                 [self saveWindowState:1003 isOpen:NO];
                 break;
             case 1005:
-                [VLWatchOverlay hide];
+                [VLLDWatchOverlay hide];
                 [self saveWindowState:1005 isOpen:NO];
                 break;
         }

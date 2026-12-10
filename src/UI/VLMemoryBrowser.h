@@ -9,7 +9,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // 内存浏览器
-@interface VLMemoryBrowserVC : NSObject
+@interface VLLDMemoryBrowserVC : NSObject
 @property (nonatomic, assign) uint64_t address;
 @property (nonatomic, assign) NSUInteger dataType;
 + (void)showFromWindow:(UIWindow *)window address:(uint64_t)addr;
@@ -21,7 +21,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // Hex 编辑器
-@interface VLHexEditorVC : NSObject
+@interface VLLDHexEditorVC : NSObject
 @property (nonatomic, assign) uint64_t address;
 + (void)showFromWindow:(UIWindow *)window address:(uint64_t)addr;
 + (void)hide;
@@ -30,7 +30,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // 兼容别名
-typedef VLMemoryBrowserVC VMemoryBrowserVC;
-typedef VLHexEditorVC VHexEditorVC;
+typedef VLLDMemoryBrowserVC VMemoryBrowserVC;
+typedef VLLDHexEditorVC VHexEditorVC;
 
 NS_ASSUME_NONNULL_END

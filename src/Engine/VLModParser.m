@@ -11,9 +11,9 @@ static NSString *const kSigItemsKey = @"Vanson_SigItems_L21";
 static NSString *const kScriptItemsKey = @"Vanson_ScriptItems_L23";
 
 // 脚本数据
-NSMutableArray<VLScriptItem *> *g_scriptItems = nil;
+NSMutableArray<VLLDScriptItem *> *g_scriptItems = nil;
 
-@implementation VLModParser
+@implementation VLLDModParser
 
 + (void)loadConfig {
     // 初始化数组
@@ -34,7 +34,7 @@ NSMutableArray<VLScriptItem *> *g_scriptItems = nil;
                 // 旧版本写入的指针链结果偏移顺序是错的，解析出来全是 (Err)/(Null)，
                 // 这里直接丢弃，等用户重新搜一次即可，避免脏数据一直挂在列表里。
                 NSMutableArray *clean = [NSMutableArray arrayWithCapacity:items.count];
-                for (VLModItem *it in items) {
+                for (VLLDModItem *it in items) {
                     if ([it.uniqueId hasPrefix:@"vlchain_"]) continue;
                     [clean addObject:it];
                 }
@@ -78,17 +78,17 @@ NSMutableArray<VLScriptItem *> *g_scriptItems = nil;
 }
 
 + (void)normalizeSortOrder {
-    // VLModItem: sortOrder == 0 表示未设置，用 createdAt 兜底
-    for (VLModItem *item in g_ptrItems) {
+    // VLLDModItem: sortOrder == 0 表示未设置，用 createdAt 兜底
+    for (VLLDModItem *item in g_ptrItems) {
         if (item.sortOrder == 0) item.sortOrder = item.createdAt;
     }
-    for (VLModItem *item in g_rvaItems) {
+    for (VLLDModItem *item in g_rvaItems) {
         if (item.sortOrder == 0) item.sortOrder = item.createdAt;
     }
-    for (VLModItem *item in g_sigItems) {
+    for (VLLDModItem *item in g_sigItems) {
         if (item.sortOrder == 0) item.sortOrder = item.createdAt;
     }
-    for (VLScriptItem *item in g_scriptItems) {
+    for (VLLDScriptItem *item in g_scriptItems) {
         if (item.sortOrder == 0) item.sortOrder = item.createdAt;
     }
     

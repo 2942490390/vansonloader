@@ -8,17 +8,17 @@
 
 static NSString *const kLangKey = @"Vanson_Language_Setting";
 
-@interface VLLocalization ()
+@interface VLLDLocalization ()
 @property (nonatomic, assign) NSInteger cachedLangIndex;
 @end
 
-@implementation VLLocalization
+@implementation VLLDLocalization
 
 + (instancetype)shared {
-    static VLLocalization *instance;
+    static VLLDLocalization *instance;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        instance = [[VLLocalization alloc] init];
+        instance = [[VLLDLocalization alloc] init];
     });
     return instance;
 }

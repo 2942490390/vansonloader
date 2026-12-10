@@ -6,7 +6,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface VLAbout : NSObject
+@interface VLLDAbout : NSObject
 
 + (void)setupAboutView:(UIView *)container;
 + (void)setupAboutView:(UIView *)container fullMode:(BOOL)fullMode;
@@ -17,6 +17,6 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // 兼容别名
-typedef VLAbout VAbout;
+typedef VLLDAbout VAbout;
 
 NS_ASSUME_NONNULL_END

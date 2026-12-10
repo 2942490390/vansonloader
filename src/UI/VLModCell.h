@@ -9,35 +9,35 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@protocol VLModCellDelegate <NSObject>
+@protocol VLLDModCellDelegate <NSObject>
 // 指针/RVA 操作
-- (void)cellDidRequestEdit:(VLModItem *)item;
-- (void)cellDidToggleLock:(VLModItem *)item isLocked:(BOOL)locked;
-- (void)cellDidToggleEnabled:(VLModItem *)item isEnabled:(BOOL)enabled;
-- (void)cellDidToggleRVA:(VLModItem *)item;
-- (void)cellDidChangeSlider:(VLModItem *)item value:(float)value;
-- (void)cellDidToggleSwitch:(VLModItem *)item isOn:(BOOL)isOn;
+- (void)cellDidRequestEdit:(VLLDModItem *)item;
+- (void)cellDidToggleLock:(VLLDModItem *)item isLocked:(BOOL)locked;
+- (void)cellDidToggleEnabled:(VLLDModItem *)item isEnabled:(BOOL)enabled;
+- (void)cellDidToggleRVA:(VLLDModItem *)item;
+- (void)cellDidChangeSlider:(VLLDModItem *)item value:(float)value;
+- (void)cellDidToggleSwitch:(VLLDModItem *)item isOn:(BOOL)isOn;
 
 // 特征码操作
-- (void)cellDidRequestMatch:(VLModItem *)item;
-- (void)cellDidClickResultValue:(VLModItem *)item atIndex:(NSInteger)index address:(uint64_t)addr currentValue:(NSString *)val;
-- (void)cellDidChangeModeSegment:(VLModItem *)item atIndex:(NSInteger)index mode:(VMUIMode)mode;
-- (void)cellDidChangeResultSlider:(VLModItem *)item atIndex:(NSInteger)index value:(NSString *)value;
-- (void)cellDidChangeResultSwitch:(VLModItem *)item atIndex:(NSInteger)index isOn:(BOOL)isOn;
+- (void)cellDidRequestMatch:(VLLDModItem *)item;
+- (void)cellDidClickResultValue:(VLLDModItem *)item atIndex:(NSInteger)index address:(uint64_t)addr currentValue:(NSString *)val;
+- (void)cellDidChangeModeSegment:(VLLDModItem *)item atIndex:(NSInteger)index mode:(VMUIMode)mode;
+- (void)cellDidChangeResultSlider:(VLLDModItem *)item atIndex:(NSInteger)index value:(NSString *)value;
+- (void)cellDidChangeResultSwitch:(VLLDModItem *)item atIndex:(NSInteger)index isOn:(BOOL)isOn;
 @end
 
-@interface VLModCell : UITableViewCell
+@interface VLLDModCell : UITableViewCell
 
-@property (nonatomic, weak) id<VLModCellDelegate> delegate;
-@property (nonatomic, strong, readonly) VLModItem *item;
+@property (nonatomic, weak) id<VLLDModCellDelegate> delegate;
+@property (nonatomic, strong, readonly) VLLDModItem *item;
 
-- (void)configureWithItem:(VLModItem *)item currentValue:(nullable NSString *)value;
+- (void)configureWithItem:(VLLDModItem *)item currentValue:(nullable NSString *)value;
 - (void)updateValue:(NSString *)value;
 
 @end
 
 // 兼容别名
-typedef VLModCell VModCell;
-#define VModCellDelegate VLModCellDelegate
+typedef VLLDModCell VModCell;
+#define VModCellDelegate VLLDModCellDelegate
 
 NS_ASSUME_NONNULL_END

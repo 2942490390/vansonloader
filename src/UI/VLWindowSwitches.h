@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.3 - VLWindowSwitches
+ * VansonLoader L2.3 - VLLDWindowSwitches
  * 窗口开关管理页面
  */
 
@@ -10,7 +10,7 @@ NS_ASSUME_NONNULL_BEGIN
 // 窗口关闭通知
 extern NSString * const VLWindowDidCloseNotification;
 
-@interface VLWindowSwitches : NSObject
+@interface VLLDWindowSwitches : NSObject
 
 /// 设置窗口开关页面
 + (void)setupWindowSwitchesView:(UIScrollView *)container;

@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.3 - VLDockBadge
+ * VansonLoader L2.3 - VLLDDockBadge
  * 可拖动的缩小角标组件
  * 支持拖动、避开灵动岛
  */
@@ -8,7 +8,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface VLDockBadge : UIView
+@interface VLLDDockBadge : UIView
 
 @property (nonatomic, copy) void (^onTap)(void);  // 点击回调
 @property (nonatomic, copy) NSString *icon;       // 显示的图标 (emoji)

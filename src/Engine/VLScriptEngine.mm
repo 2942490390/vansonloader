@@ -11,20 +11,20 @@
 #import <mach-o/dyld.h>
 #import <mach/mach.h>
 
-@interface VLScriptEngine ()
+@interface VLLDScriptEngine ()
 @property (nonatomic, strong) NSMutableString *consoleLog;
 @property (nonatomic, assign) BOOL shouldStop;
 @property (nonatomic, strong) NSMutableArray *lockedItems;  // 锁定项列表
 @property (nonatomic, strong) NSTimer *lockTimer;           // 锁定定时器
 @end
 
-@implementation VLScriptEngine
+@implementation VLLDScriptEngine
 
 + (instancetype)shared {
-    static VLScriptEngine *instance;
+    static VLLDScriptEngine *instance;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        instance = [[VLScriptEngine alloc] init];
+        instance = [[VLLDScriptEngine alloc] init];
         instance.lockedItems = [NSMutableArray array];
     });
     return instance;
@@ -463,7 +463,7 @@ static uint64_t VLParseAddressArg(NSString *arg, uint64_t fallback) {
     [engine scanSignature:signature
                rangeStart:start
                  rangeEnd:end
-               completion:^(NSArray<VLMemResultItem *> *results) {
+               completion:^(NSArray<VLLDMemResultItem *> *results) {
         count = results.count;
         dispatch_semaphore_signal(sema);
     }];

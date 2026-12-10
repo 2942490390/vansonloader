@@ -7,9 +7,9 @@
 #import <objc/runtime.h>
 
 // 全局数据定义
-NSMutableArray<VLModItem *> *g_ptrItems = nil;
-NSMutableArray<VLModItem *> *g_rvaItems = nil;
-NSMutableArray<VLModItem *> *g_sigItems = nil;
+NSMutableArray<VLLDModItem *> *g_ptrItems = nil;
+NSMutableArray<VLLDModItem *> *g_rvaItems = nil;
+NSMutableArray<VLLDModItem *> *g_sigItems = nil;
 
 // 声明外部变量（由 CoreGuard.m 维护）
 extern int64_t _g_puzzle_piece;
@@ -34,7 +34,7 @@ static NSArray<UIWindow *> *VLAllApplicationWindows(void) {
 // 全局函数实现 - 使用 extern "C" 确保 C 链接
 extern "C" UIWindow *GetSafeWindow(void) {
     // 返回我们的高层级覆盖窗口
-    Class overlayClass = NSClassFromString(@"VLOverlayWindow");
+    Class overlayClass = NSClassFromString(@"VLLDOverlayWindow");
     if (overlayClass) {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Warc-performSelector-leaks"
@@ -118,10 +118,10 @@ static BOOL VLInstallFloatingUIIfPossible(void) {
         return NO;
     }
 
-    Class btnClass = NSClassFromString(@"VLFloatingButton");
+    Class btnClass = NSClassFromString(@"VLLDFloatingButton");
     if (!btnClass) return NO;
 
-    Class overlayClass = NSClassFromString(@"VLOverlayWindow");
+    Class overlayClass = NSClassFromString(@"VLLDOverlayWindow");
     UIWindow *w = nil;
     if (overlayClass) {
 #pragma clang diagnostic push
@@ -164,7 +164,7 @@ static BOOL VLInstallFloatingUIIfPossible(void) {
     }
 #pragma clang diagnostic pop
 
-    Class panelClass = NSClassFromString(@"VLPanel");
+    Class panelClass = NSClassFromString(@"VLLDPanel");
     if (panelClass) {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Warc-performSelector-leaks"
@@ -175,7 +175,7 @@ static BOOL VLInstallFloatingUIIfPossible(void) {
 #pragma clang diagnostic pop
     }
 
-    Class aboutClass = NSClassFromString(@"VLAbout");
+    Class aboutClass = NSClassFromString(@"VLLDAbout");
     if (aboutClass && !g_vlAboutChecked) {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Warc-performSelector-leaks"
@@ -199,7 +199,7 @@ static void VLScheduleFloatingUIInstall(void) {
 
 %ctor {
     // 加载配置
-    [VLModParser loadConfig];
+    [VLLDModParser loadConfig];
 
     dispatch_async(dispatch_get_main_queue(), ^{
         VLInstallFloatingUIIfPossible();

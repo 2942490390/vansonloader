@@ -7,9 +7,9 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // 快捷宏
-#define VL(key) [[VLLocalization shared] localizedString:key]
+#define VL(key) [[VLLDLocalization shared] localizedString:key]
 
-@interface VLLocalization : NSObject
+@interface VLLDLocalization : NSObject
 
 + (instancetype)shared;
 
@@ -31,6 +31,6 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // 兼容别名
-typedef VLLocalization VLocalization;
+typedef VLLDLocalization VLocalization;
 
 NS_ASSUME_NONNULL_END

@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.3 - VLOverlayWindow
+ * VansonLoader L2.3 - VLLDOverlayWindow
  * 高层级覆盖窗口，确保悬浮按钮和面板不被其他窗口遮挡
  */
 
@@ -7,7 +7,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface VLOverlayWindow : UIWindow
+@interface VLLDOverlayWindow : UIWindow
 
 /// 获取共享的覆盖窗口
 + (instancetype)shared;

@@ -6,7 +6,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface VLFloatingButton : UIButton
+@interface VLLDFloatingButton : UIButton
 
 + (instancetype)sharedButton;
 + (UIImage *)iconImage;
@@ -14,6 +14,6 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // 兼容别名
-typedef VLFloatingButton VFloatingButton;
+typedef VLLDFloatingButton VFloatingButton;
 
 NS_ASSUME_NONNULL_END

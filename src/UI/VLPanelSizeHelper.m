@@ -7,11 +7,11 @@
 #import "../Utils/VLLocalization.h"
 #import <objc/runtime.h>
 
-@interface VLPanelSizeHelper : NSObject
+@interface VLLDPanelSizeHelper : NSObject
 + (void)onSizeBtn:(UIButton *)sender;
 @end
 
-@implementation VLPanelSizeHelper
+@implementation VLLDPanelSizeHelper
 
 + (void)onSizeBtn:(UIButton *)sender {
     UIView *panelView = sender.superview;
@@ -76,7 +76,7 @@ void VLPanelAddSizeButtons(UIView *panelView, CGRect containerBounds __attribute
         btn.backgroundColor = selected ? [cyan colorWithAlphaComponent:0.25] : [UIColor clearColor];
         [btn setTitleColor:selected ? cyan : [cyan colorWithAlphaComponent:0.45] forState:UIControlStateNormal];
 
-        [btn addTarget:[VLPanelSizeHelper class] action:@selector(onSizeBtn:)
+        [btn addTarget:[VLLDPanelSizeHelper class] action:@selector(onSizeBtn:)
       forControlEvents:UIControlEventTouchUpInside];
         [panelView addSubview:btn];
     }

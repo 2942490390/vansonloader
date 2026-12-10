@@ -7,7 +7,7 @@
 #import <JavaScriptCore/JavaScriptCore.h>
 
 // JS 导出协议
-@protocol VLScriptExports <JSExport>
+@protocol VLLDScriptExports <JSExport>
 
 // 基础功能
 - (void)log:(NSString *)msg;
@@ -69,9 +69,9 @@ JSExportAs(readRVA,
 @end
 
 // Backward compatibility
-typedef NSObject<VLScriptExports> VScriptExports;
+typedef NSObject<VLLDScriptExports> VScriptExports;
 
-@interface VLScriptEngine : NSObject <VLScriptExports>
+@interface VLLDScriptEngine : NSObject <VLLDScriptExports>
 
 + (instancetype)shared;
 
@@ -85,4 +85,4 @@ typedef NSObject<VLScriptExports> VScriptExports;
 @end
 
 // Backward compatibility
-typedef VLScriptEngine VScriptEngine;
+typedef VLLDScriptEngine VScriptEngine;

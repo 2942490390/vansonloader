@@ -15,9 +15,9 @@
 UIWindow *GetSafeWindow(void);
 void showToast(NSString *msg);
 
-#pragma mark - VLFileBrowserImpl
+#pragma mark - VLLDFileBrowserImpl
 
-@interface VLFileBrowserImpl : UIView <UITableViewDelegate, UITableViewDataSource, UIDocumentPickerDelegate>
+@interface VLLDFileBrowserImpl : UIView <UITableViewDelegate, UITableViewDataSource, UIDocumentPickerDelegate>
 @property (nonatomic, strong) UIView *panelView;
 @property (nonatomic, strong) UILabel *titleLabel;
 @property (nonatomic, strong) UILabel *pathLabel;
@@ -27,9 +27,9 @@ void showToast(NSString *msg);
 @property (nonatomic, strong) NSArray<NSDictionary *> *itemInfos;
 @end
 
-static VLFileBrowserImpl *g_fileBrowserView = nil;
+static VLLDFileBrowserImpl *g_fileBrowserView = nil;
 
-@implementation VLFileBrowserImpl
+@implementation VLLDFileBrowserImpl
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (self = [super initWithFrame:frame]) {
@@ -719,13 +719,13 @@ static VLFileBrowserImpl *g_fileBrowserView = nil;
 
 @end
 
-#pragma mark - VLFileBrowserVC (Public API)
+#pragma mark - VLLDFileBrowserVC (Public API)
 
-@implementation VLFileBrowserVC
+@implementation VLLDFileBrowserVC
 
 + (void)showFromWindow:(UIWindow *)window {
     if (!g_fileBrowserView) {
-        g_fileBrowserView = [[VLFileBrowserImpl alloc] initWithFrame:window.bounds];
+        g_fileBrowserView = [[VLLDFileBrowserImpl alloc] initWithFrame:window.bounds];
     }
     if (!g_fileBrowserView.superview) {
         [window addSubview:g_fileBrowserView];

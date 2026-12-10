@@ -18,7 +18,7 @@
 UIWindow *GetSafeWindow(void);
 void showToast(NSString *msg);
 
-// 触摸穿透模式（在 VLTools.m 中定义）
+// 触摸穿透模式（在 VLLDTools.m 中定义）
 extern BOOL g_touchPassthroughMode;
 
 
@@ -76,14 +76,14 @@ static NSAttributedString *VLBrowserAddressText(uint64_t address, uint64_t targe
     return text;
 }
 
-#pragma mark - VLMemBrowserContainerView (触摸穿透+拖动)
+#pragma mark - VLLDMemBrowserContainerView (触摸穿透+拖动)
 
-@interface VLMemBrowserContainerView : UIView
+@interface VLLDMemBrowserContainerView : UIView
 @property (nonatomic, weak) UIView *contentView;
 @property (nonatomic, assign) BOOL isFocused;
 @property (nonatomic, assign) CGPoint dragStartPoint;
 @property (nonatomic, assign) CGPoint contentStartCenter;
-@property (nonatomic, strong) VLDockBadge *dockBadge;
+@property (nonatomic, strong) VLLDDockBadge *dockBadge;
 @property (nonatomic, copy) void (^onMinimize)(void);
 @property (nonatomic, copy) void (^onRestore)(void);
 - (void)setFocused:(BOOL)focused animated:(BOOL)animated;
@@ -91,7 +91,7 @@ static NSAttributedString *VLBrowserAddressText(uint64_t address, uint64_t targe
 - (void)restore;
 @end
 
-@implementation VLMemBrowserContainerView
+@implementation VLLDMemBrowserContainerView
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (self = [super initWithFrame:frame]) {
@@ -102,7 +102,7 @@ static NSAttributedString *VLBrowserAddressText(uint64_t address, uint64_t targe
 }
 
 - (void)setupDockBadge {
-    _dockBadge = [[VLDockBadge alloc] initWithImage:IC(@"memory_browser") fallbackIcon:@"🔍"];
+    _dockBadge = [[VLLDDockBadge alloc] initWithImage:IC(@"memory_browser") fallbackIcon:@"🔍"];
     _dockBadge.hidden = YES;
     __weak typeof(self) weakSelf = self;
     _dockBadge.onTap = ^{
@@ -226,7 +226,7 @@ static NSAttributedString *VLBrowserAddressText(uint64_t address, uint64_t targe
 @end
 
 
-#pragma mark - VLMemoryBrowserImpl
+#pragma mark - VLLDMemoryBrowserImpl
 
 // 自动加载参数 (参考 VM 2.5.1)
 #define PAGE_COUNT 50
@@ -236,8 +236,8 @@ static NSAttributedString *VLBrowserAddressText(uint64_t address, uint64_t targe
 #define NUMERIC_REFRESH_INTERVAL 0.5
 #define STRING_REFRESH_INTERVAL 1.0
 
-@interface VLMemoryBrowserImpl : NSObject <UITableViewDelegate, UITableViewDataSource, UIScrollViewDelegate>
-@property (nonatomic, strong) VLMemBrowserContainerView *containerView;
+@interface VLLDMemoryBrowserImpl : NSObject <UITableViewDelegate, UITableViewDataSource, UIScrollViewDelegate>
+@property (nonatomic, strong) VLLDMemBrowserContainerView *containerView;
 @property (nonatomic, strong) UIView *panelView;
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, strong) UITextField *addrField;
@@ -258,14 +258,14 @@ static NSAttributedString *VLBrowserAddressText(uint64_t address, uint64_t targe
 @property (nonatomic, assign) uint64_t strMaxAddr;     // str扫描范围上界
 @end
 
-static VLMemoryBrowserImpl *g_memBrowser = nil;
+static VLLDMemoryBrowserImpl *g_memBrowser = nil;
 
-@implementation VLMemoryBrowserImpl
+@implementation VLLDMemoryBrowserImpl
 
 + (instancetype)shared {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        g_memBrowser = [[VLMemoryBrowserImpl alloc] init];
+        g_memBrowser = [[VLLDMemoryBrowserImpl alloc] init];
     });
     return g_memBrowser;
 }
@@ -289,7 +289,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
 - (void)showInWindow:(UIWindow *)window address:(uint64_t)addr {
     _targetAddress = addr;
     _isInitialLoad = YES;
-    [[VLMemEngine shared] initialize];
+    [[VLLDMemEngine shared] initialize];
     
     if (!_containerView) {
         [self setupUI];
@@ -331,7 +331,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
 }
 
 - (void)showMinimizedInWindow:(UIWindow *)window {
-    [[VLMemEngine shared] initialize];
+    [[VLLDMemEngine shared] initialize];
     
     if (!_containerView) {
         [self setupUI];
@@ -378,7 +378,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
     UIWindow *window = GetSafeWindow();
     CGRect screenBounds = window ? window.bounds : [UIScreen mainScreen].bounds;
     CGRect safeFrame = window ? VLSafeBoundsForView(window) : screenBounds;
-    _containerView = [[VLMemBrowserContainerView alloc] initWithFrame:screenBounds];
+    _containerView = [[VLLDMemBrowserContainerView alloc] initWithFrame:screenBounds];
     _containerView.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.5];
     __weak typeof(self) weakSelf = self;
     _containerView.onMinimize = ^{
@@ -523,7 +523,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
     
     for (int i = 0; i <= totalRows; i++) {
         uint64_t addr = _minAddr + (i * _typeSize);
-        NSString *val = [[VLMemEngine shared] readAddress:addr type:type];
+        NSString *val = [[VLLDMemEngine shared] readAddress:addr type:type];
         [_memoryData addObject:[@{
             @"addr": @(addr),
             @"value": val ?: @"??",
@@ -616,7 +616,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
 
 - (NSArray *)scanStringsFrom:(uint64_t)scanStart to:(uint64_t)scanEnd {
     NSMutableArray *results = [NSMutableArray array];
-    VLMemEngine *eng = [VLMemEngine shared];
+    VLLDMemEngine *eng = [VLLDMemEngine shared];
     
     uint64_t pageSize = 0x4000;
     NSMutableData *fullData = [NSMutableData data];
@@ -765,7 +765,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
             // 向下加载
             for (int i = 1; i <= count; i++) {
                 uint64_t addr = self->_maxAddr + (i * self->_typeSize);
-                NSString *val = [[VLMemEngine shared] readAddress:addr type:type];
+                NSString *val = [[VLLDMemEngine shared] readAddress:addr type:type];
                 [newRows addObject:[@{
                     @"addr": @(addr),
                     @"value": val ?: @"??",
@@ -776,7 +776,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
             // 向上加载 (倒序生成)
             for (int i = count; i >= 1; i--) {
                 uint64_t addr = self->_minAddr - (i * self->_typeSize);
-                NSString *val = [[VLMemEngine shared] readAddress:addr type:type];
+                NSString *val = [[VLLDMemEngine shared] readAddress:addr type:type];
                 [newRows addObject:[@{
                     @"addr": @(addr),
                     @"value": val ?: @"??",
@@ -876,7 +876,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
     VMemDataType type = [self currentType];
     for (NSMutableDictionary *item in _memoryData) {
         uint64_t addr = [item[@"addr"] unsignedLongLongValue];
-        NSString *val = [[VLMemEngine shared] readAddress:addr type:type];
+        NSString *val = [[VLLDMemEngine shared] readAddress:addr type:type];
         item[@"value"] = val ?: @"??";
     }
     [_tableView reloadData];
@@ -911,7 +911,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
                                lengthOut:(NSUInteger *)lengthOut {
     NSUInteger fallbackLen = [fallback lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
     NSUInteger readLength = MIN(MAX(fallbackLen + 1, (NSUInteger)64), (NSUInteger)STR_MAX_LEN);
-    NSData *data = [[VLMemEngine shared] readMemory:address length:readLength];
+    NSData *data = [[VLLDMemEngine shared] readMemory:address length:readLength];
     if (data.length == 0) {
         if (lengthOut) *lengthOut = fallbackLen;
         return fallback ?: @"";
@@ -991,7 +991,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
             NSMutableDictionary *item = _memoryData[indexPath.row];
             uint64_t addr = [item[@"addr"] unsignedLongLongValue];
             NSString *oldVal = item[@"value"] ?: @"";
-            NSString *newVal = [[VLMemEngine shared] readAddress:addr type:type] ?: @"??";
+            NSString *newVal = [[VLLDMemEngine shared] readAddress:addr type:type] ?: @"??";
 
             item[@"type"] = @(type);
             if (![oldVal isEqualToString:newVal]) {
@@ -1056,7 +1056,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
 }
 
 - (void)openHexView {
-    [VLHexEditorVC showFromWindow:GetSafeWindow() address:_targetAddress];
+    [VLLDHexEditorVC showFromWindow:GetSafeWindow() address:_targetAddress];
 }
 
 #pragma mark - Lock
@@ -1237,11 +1237,11 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
     }];
     
     [ac addAction:[UIAlertAction actionWithTitle:VL(@"Alert_Cancel") style:UIAlertActionStyleCancel handler:nil]];
-    VLMemWriteUndoItem *undo = [[VLMemEngine shared] lastManualWriteUndoForAddress:addr type:type];
+    VLLDMemWriteUndoItem *undo = [[VLLDMemEngine shared] lastManualWriteUndoForAddress:addr type:type];
     if (undo) {
         NSString *undoTitle = [NSString stringWithFormat:@"%@: %@", VL(@"Undo_Last_Modify"), undo.oldValue ?: @""];
         [ac addAction:[UIAlertAction actionWithTitle:undoTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-            BOOL ok = [[VLMemEngine shared] undoLastManualWriteForAddress:addr type:type];
+            BOOL ok = [[VLLDMemEngine shared] undoLastManualWriteForAddress:addr type:type];
             if (ok) {
                 [self refreshCurrentData];
                 showToast(VL(@"Undo_Success"));
@@ -1253,14 +1253,14 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
     [ac addAction:[UIAlertAction actionWithTitle:VL(@"Mem_Write") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         NSString *newVal = ac.textFields.firstObject.text;
         if (newVal.length > 0) {
-            NSString *oldVal = [[VLMemEngine shared] readAddress:addr type:type];
-            NSData *oldData = [[VLMemEngine shared] readMemory:addr length:[self writeSizeForType:type oldValue:oldVal newValue:newVal]];
-            [[VLMemEngine shared] rememberManualWriteUndoAtAddress:addr
+            NSString *oldVal = [[VLLDMemEngine shared] readAddress:addr type:type];
+            NSData *oldData = [[VLLDMemEngine shared] readMemory:addr length:[self writeSizeForType:type oldValue:oldVal newValue:newVal]];
+            [[VLLDMemEngine shared] rememberManualWriteUndoAtAddress:addr
                                                              type:type
                                                          oldValue:oldVal
                                                           oldData:oldData
                                                          newValue:newVal];
-            [[VLMemEngine shared] writeAddress:addr value:newVal type:type];
+            [[VLLDMemEngine shared] writeAddress:addr value:newVal type:type];
             [self refreshCurrentData];
             showToast(VL(@"Mem_WriteOK"));
         }
@@ -1298,7 +1298,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
 
 - (void)showStrEditAlert:(NSMutableDictionary *)item indexPath:(NSIndexPath *)indexPath {
     VMemEngine *engine = [VMemEngine shared];
-    VLStringMemorySession *session = [VLStringMemorySession new];
+    VLLDStringMemorySession *session = [VLLDStringMemorySession new];
     session.targetIsValid = ^BOOL { return engine.isReady; };
     session.reader = ^NSData *(uint64_t addr, NSUInteger length) {
         return [engine readMemory:addr length:length];
@@ -1308,10 +1308,10 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
     };
     session.didWrite = ^(uint64_t addr, NSData *before, NSData *after) {
         [engine rememberManualWriteUndoAtAddress:addr type:VMemDataTypeString
-            oldValue:[VLStringMemorySession escapedTextForData:before]
-            oldData:before newValue:[VLStringMemorySession escapedTextForData:after]];
+            oldValue:[VLLDStringMemorySession escapedTextForData:before]
+            oldData:before newValue:[VLLDStringMemorySession escapedTextForData:after]];
     };
-    VLStringEditorViewController *editor = [VLStringEditorViewController new];
+    VLLDStringEditorViewController *editor = [VLLDStringEditorViewController new];
     editor.session = session;
     editor.initialAddress = [item[@"addr"] unsignedLongLongValue];
     __weak __typeof(self) weakSelf = self;
@@ -1336,33 +1336,33 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
 
 @end
 
-#pragma mark - VLMemoryBrowserVC
+#pragma mark - VLLDMemoryBrowserVC
 
-@implementation VLMemoryBrowserVC
+@implementation VLLDMemoryBrowserVC
 
 + (void)showFromWindow:(UIWindow *)window address:(uint64_t)addr {
-    [[VLMemoryBrowserImpl shared] showInWindow:window address:addr];
+    [[VLLDMemoryBrowserImpl shared] showInWindow:window address:addr];
 }
 
 + (void)showWithAddress:(uint64_t)addr {
     UIWindow *w = GetSafeWindow();
     if (!w) return;
     // 确保窗口弹出并显示
-    [[VLMemoryBrowserImpl shared] showInWindow:w address:addr];
+    [[VLLDMemoryBrowserImpl shared] showInWindow:w address:addr];
 }
 
 + (void)showMinimized {
     UIWindow *w = GetSafeWindow();
     if (!w) return;
-    [[VLMemoryBrowserImpl shared] showMinimizedInWindow:w];
+    [[VLLDMemoryBrowserImpl shared] showMinimizedInWindow:w];
 }
 
 + (void)hide {
-    [[VLMemoryBrowserImpl shared] hide];
+    [[VLLDMemoryBrowserImpl shared] hide];
 }
 
 + (void)toggle {
-    VLMemoryBrowserImpl *impl = [VLMemoryBrowserImpl shared];
+    VLLDMemoryBrowserImpl *impl = [VLLDMemoryBrowserImpl shared];
     if ([impl isVisible]) {
         [impl hide];
     } else {
@@ -1371,17 +1371,17 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
 }
 
 + (BOOL)isVisible {
-    return [[VLMemoryBrowserImpl shared] isVisible];
+    return [[VLLDMemoryBrowserImpl shared] isVisible];
 }
 
 @end
 
 
 
-#pragma mark - VLHexEditorImpl
+#pragma mark - VLLDHexEditorImpl
 
-@interface VLHexEditorImpl : NSObject
-@property (nonatomic, strong) VLMemBrowserContainerView *containerView;
+@interface VLLDHexEditorImpl : NSObject
+@property (nonatomic, strong) VLLDMemBrowserContainerView *containerView;
 @property (nonatomic, strong) UIView *panelView;
 @property (nonatomic, strong) UITextView *hexView;
 @property (nonatomic, strong) UITextField *addrField;
@@ -1389,14 +1389,14 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
 @property (nonatomic, assign) NSUInteger bytesPerPage;
 @end
 
-static VLHexEditorImpl *g_hexEditor = nil;
+static VLLDHexEditorImpl *g_hexEditor = nil;
 
-@implementation VLHexEditorImpl
+@implementation VLLDHexEditorImpl
 
 + (instancetype)shared {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        g_hexEditor = [[VLHexEditorImpl alloc] init];
+        g_hexEditor = [[VLLDHexEditorImpl alloc] init];
     });
     return g_hexEditor;
 }
@@ -1411,7 +1411,7 @@ static VLHexEditorImpl *g_hexEditor = nil;
 
 - (void)showInWindow:(UIWindow *)window address:(uint64_t)addr {
     _address = addr;
-    [[VLMemEngine shared] initialize];
+    [[VLLDMemEngine shared] initialize];
     
     if (_containerView.superview && !_containerView.hidden) {
         [self loadHex];
@@ -1456,7 +1456,7 @@ static VLHexEditorImpl *g_hexEditor = nil;
     UIWindow *window = GetSafeWindow();
     CGRect screenBounds = window ? window.bounds : [UIScreen mainScreen].bounds;
     CGRect safeFrame = window ? VLSafeBoundsForView(window) : screenBounds;
-    _containerView = [[VLMemBrowserContainerView alloc] initWithFrame:screenBounds];
+    _containerView = [[VLLDMemBrowserContainerView alloc] initWithFrame:screenBounds];
     _containerView.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.5];
     _containerView.dockBadge.iconImage = IC(@"memory_browser");
     if (!_containerView.dockBadge.iconImage) {
@@ -1568,7 +1568,7 @@ static VLHexEditorImpl *g_hexEditor = nil;
 }
 
 - (void)loadHex {
-    NSData *data = [[VLMemEngine shared] readMemory:_address length:_bytesPerPage];
+    NSData *data = [[VLLDMemEngine shared] readMemory:_address length:_bytesPerPage];
     if (!data) {
         _hexView.text = VL(@"Mem_ReadFailed");
         return;
@@ -1650,20 +1650,20 @@ static VLHexEditorImpl *g_hexEditor = nil;
 @end
 
 
-#pragma mark - VLHexEditorVC
+#pragma mark - VLLDHexEditorVC
 
-@implementation VLHexEditorVC
+@implementation VLLDHexEditorVC
 
 + (void)showFromWindow:(UIWindow *)window address:(uint64_t)addr {
-    [[VLHexEditorImpl shared] showInWindow:window address:addr];
+    [[VLLDHexEditorImpl shared] showInWindow:window address:addr];
 }
 
 + (void)hide {
-    [[VLHexEditorImpl shared] hide];
+    [[VLLDHexEditorImpl shared] hide];
 }
 
 + (void)toggle {
-    VLHexEditorImpl *impl = [VLHexEditorImpl shared];
+    VLLDHexEditorImpl *impl = [VLLDHexEditorImpl shared];
     if ([impl isVisible]) {
         [impl hide];
     } else {
@@ -1672,7 +1672,7 @@ static VLHexEditorImpl *g_hexEditor = nil;
 }
 
 + (BOOL)isVisible {
-    return [[VLHexEditorImpl shared] isVisible];
+    return [[VLLDHexEditorImpl shared] isVisible];
 }
 
 @end

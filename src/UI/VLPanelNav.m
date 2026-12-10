@@ -5,7 +5,7 @@
 
 #import "VLPanel+Internal.h"
 
-static CGRect VLPanelSafeFrame(VPanelImpl *panel) {
+static CGRect VLPanelSafeFrame(VLLDPanelImpl *panel) {
     [panel layoutIfNeeded];
     return VLSafeBoundsForView(panel);
 }
@@ -56,7 +56,7 @@ static CGRect VLDisplayBoundsForCurrentInterface(void) {
     return CGRectMake(0, 0, want.width, want.height);
 }
 
-@implementation VPanelImpl (Nav)
+@implementation VLLDPanelImpl (Nav)
 
 #pragma mark - NavBar
 
@@ -481,7 +481,7 @@ static CGRect VLDisplayBoundsForCurrentInterface(void) {
         self.dimView.alpha = 1;
     } completion:nil];
 
-    __weak VPanelImpl *weakSelf = self;
+    __weak VLLDPanelImpl *weakSelf = self;
     dispatch_async(dispatch_get_main_queue(), ^{
         [weakSelf vl_settleGeometry];
     });
@@ -519,7 +519,7 @@ static CGRect VLDisplayBoundsForCurrentInterface(void) {
         [self applySize];
     }
 
-    __weak VPanelImpl *weakSelf = self;
+    __weak VLLDPanelImpl *weakSelf = self;
     dispatch_async(dispatch_get_main_queue(), ^{
         [weakSelf vl_settleGeometry];
     });

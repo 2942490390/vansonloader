@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.3 - VLModCell 实现
+ * VansonLoader L2.3 - VLLDModCell 实现
  * 紧凑布局: 充分利用横向空间
  */
 
@@ -13,7 +13,7 @@ extern void showToast(NSString *msg);
 static NSString *const kDefaultSwitchOn = @"1";
 static NSString *const kDefaultSwitchOff = @"0";
 
-@interface VLModCell ()
+@interface VLLDModCell ()
 @property(nonatomic, strong) UIView *cardView;
 @property(nonatomic, strong) UIButton *enableBtn;  // 启用/禁用勾选按钮
 @property(nonatomic, strong) UILabel *noteLabel;
@@ -29,7 +29,7 @@ static NSString *const kDefaultSwitchOff = @"0";
 @property(nonatomic, copy) NSString *currentValue;
 @end
 
-@implementation VLModCell
+@implementation VLLDModCell
 
 - (instancetype)initWithStyle:(UITableViewCellStyle)style
               reuseIdentifier:(NSString *)reuseIdentifier {

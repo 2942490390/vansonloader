@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.3 - VLFloatingButton 实现
+ * VansonLoader L2.3 - VLLDFloatingButton 实现
  * 优化: 自动吸边、半透明、动画效果
  */
 
@@ -18,13 +18,13 @@ static UIColor *VLFloatingSecondaryColor(void) {
     return [UIColor colorWithRed:0.56 green:0.38 blue:1.00 alpha:1.0];
 }
 
-static UIWindow *VLFloatingSafeWindow(VLFloatingButton *button) {
+static UIWindow *VLFloatingSafeWindow(VLLDFloatingButton *button) {
     UIWindow *window = button.window ?: GetSafeWindow();
     if (window) return window;
     return [UIApplication sharedApplication].windows.firstObject;
 }
 
-@interface VLFloatingButton ()
+@interface VLLDFloatingButton ()
 @property (nonatomic, assign) CGPoint lastPosition;
 @property (nonatomic, assign) BOOL isDocked;
 @property (nonatomic, assign) NSInteger idleCount;
@@ -32,7 +32,7 @@ static UIWindow *VLFloatingSafeWindow(VLFloatingButton *button) {
 @property (nonatomic, assign) BOOL isDragging;
 @end
 
-@implementation VLFloatingButton
+@implementation VLLDFloatingButton
 
 + (instancetype)sharedButton {
     static VFloatingButton *btn;
@@ -80,7 +80,7 @@ static UIWindow *VLFloatingSafeWindow(VLFloatingButton *button) {
     self.layer.shadowOpacity = 0.55;
     self.layer.masksToBounds = NO;
 
-    // 加载图标 (使用 VLIconManager, 支持自定义图标)
+    // 加载图标 (使用 VLLDIconManager, 支持自定义图标)
     NSString *selectedKey = [[NSUserDefaults standardUserDefaults] stringForKey:@"Vanson_SelectedIcon"] ?: @"floating_button";
     UIImage *iconImg = IC(selectedKey);
     if (!iconImg) iconImg = IC(@"floating_button");

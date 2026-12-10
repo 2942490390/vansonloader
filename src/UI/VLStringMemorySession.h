@@ -1,6 +1,6 @@
 #import <Foundation/Foundation.h>
 
-@interface VLStringMemoryRecord : NSObject
+@interface VLLDStringMemoryRecord : NSObject
 @property(nonatomic) uint64_t address;
 @property(nonatomic, copy) NSData *bytes;
 @property(nonatomic, copy) NSString *text;
@@ -8,7 +8,7 @@
 @end
 
 // All offsets and limits are byte-based. Reads/writes belong to one target session.
-@interface VLStringMemorySession : NSObject
+@interface VLLDStringMemorySession : NSObject
 @property(nonatomic, copy) NSData *(^reader)(uint64_t address, NSUInteger length);
 @property(nonatomic, copy) BOOL (^writer)(uint64_t address, NSData *data);
 @property(nonatomic, copy) BOOL (^targetIsValid)(void);
@@ -20,7 +20,7 @@
 @property(nonatomic, readonly) BOOL terminated;
 @property(nonatomic, readonly) NSUInteger byteLimit;
 @property(nonatomic, readonly) BOOL canUndo;
-@property(nonatomic, readonly) NSArray<VLStringMemoryRecord *> *records;
+@property(nonatomic, readonly) NSArray<VLLDStringMemoryRecord *> *records;
 @property(nonatomic, readonly) NSUInteger contextByteCount;
 - (BOOL)openStringAtAddress:(uint64_t)address error:(NSString **)error;
 - (BOOL)openRangeFrom:(uint64_t)start through:(uint64_t)end error:(NSString **)error;

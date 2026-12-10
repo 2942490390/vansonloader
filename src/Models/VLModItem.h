@@ -36,9 +36,9 @@ typedef NS_ENUM(NSInteger, VModType) {
     VModTypeSignature = 2
 };
 
-#pragma mark - VLModItem
+#pragma mark - VLLDModItem
 
-@interface VLModItem : NSObject <NSCoding, NSSecureCoding>
+@interface VLLDModItem : NSObject <NSCoding, NSSecureCoding>
 
 @property (nonatomic, assign) VModType type;
 @property (nonatomic, copy) NSString *uniqueId;
@@ -95,6 +95,6 @@ typedef NS_ENUM(NSInteger, VModType) {
 @end
 
 // 兼容别名
-typedef VLModItem VModItem;
+typedef VLLDModItem VModItem;
 
 NS_ASSUME_NONNULL_END

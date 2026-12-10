@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.3 - VLIconManager 实现
+ * VansonLoader L2.3 - VLLDIconManager 实现
  * 统一图标管理器
  * 
  * 使用方法：
@@ -44,7 +44,7 @@ static NSDictionary<NSString *, NSString *> *iconBase64Map(void) {
 
 // ═══════════════════════════════════════════════════════════════════════════
 
-@implementation VLIconManager
+@implementation VLLDIconManager
 
 + (nullable UIImage *)imageForKey:(NSString *)key {
     if (!key || key.length == 0) return nil;

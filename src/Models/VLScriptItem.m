@@ -4,7 +4,7 @@
 
 #import "VLScriptItem.h"
 
-@implementation VLScriptItem
+@implementation VLLDScriptItem
 
 + (BOOL)supportsSecureCoding {
     return YES;
@@ -65,7 +65,7 @@
 }
 
 + (instancetype)fromDictionary:(NSDictionary *)dict {
-    VLScriptItem *item = [[VLScriptItem alloc] init];
+    VLLDScriptItem *item = [[VLLDScriptItem alloc] init];
     item.fileName = dict[@"fn"];
     item.bundleID = dict[@"bid"];
     item.scriptContent = dict[@"src"];

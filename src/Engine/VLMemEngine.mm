@@ -115,32 +115,32 @@ static double VLParseDoubleSetting(NSString *text, double fallback) {
     return parsed;
 }
 
-@implementation VLMemResultItem
+@implementation VLLDMemResultItem
 @end
-@implementation VLMemTimelineItem
+@implementation VLLDMemTimelineItem
 @end
-@implementation VLMemWriteUndoItem
+@implementation VLLDMemWriteUndoItem
 @end
-@implementation VLMemWriteUndoBatch
+@implementation VLLDMemWriteUndoBatch
 @end
 
-@interface VLMemEngine () {
+@interface VLLDMemEngine () {
     std::unique_ptr<vcore::MemCore> _core;
 }
 @property (nonatomic, copy) NSString *resultFilePath;
-@property (nonatomic, strong) NSMutableArray<VLMemTimelineItem *> *timeline;
-@property (nonatomic, strong) NSMutableArray<VLMemWriteUndoItem *> *manualWriteUndoStack;
-@property (nonatomic, strong) NSMutableArray<VLMemWriteUndoBatch *> *manualWriteUndoBatches;
-@property (nonatomic, strong) NSMutableDictionary<NSString *, VLMemWriteUndoBatch *> *valueSnapshots;
+@property (nonatomic, strong) NSMutableArray<VLLDMemTimelineItem *> *timeline;
+@property (nonatomic, strong) NSMutableArray<VLLDMemWriteUndoItem *> *manualWriteUndoStack;
+@property (nonatomic, strong) NSMutableArray<VLLDMemWriteUndoBatch *> *manualWriteUndoBatches;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, VLLDMemWriteUndoBatch *> *valueSnapshots;
 @end
 
-@implementation VLMemEngine
+@implementation VLLDMemEngine
 
 + (instancetype)shared {
-    static VLMemEngine *instance;
+    static VLLDMemEngine *instance;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        instance = [[VLMemEngine alloc] init];
+        instance = [[VLLDMemEngine alloc] init];
     });
     return instance;
 }
@@ -451,7 +451,7 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
     return [NSTemporaryDirectory() stringByAppendingPathComponent:name];
 }
 
-- (NSArray<VLMemTimelineItem *> *)timelineItems {
+- (NSArray<VLLDMemTimelineItem *> *)timelineItems {
     return [self.timeline copy];
 }
 
@@ -459,7 +459,7 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
     const NSUInteger maxItems = 20;
     NSFileManager *fm = [NSFileManager defaultManager];
     while (self.timeline.count > maxItems) {
-        VLMemTimelineItem *old = self.timeline.lastObject;
+        VLLDMemTimelineItem *old = self.timeline.lastObject;
         if (old.filePath.length > 0) {
             [fm removeItemAtPath:old.filePath error:nil];
         }
@@ -478,7 +478,7 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
     NSString *snapPath = [self timelineSnapshotPath];
     if (![fm copyItemAtPath:self.resultFilePath toPath:snapPath error:nil]) return;
 
-    VLMemTimelineItem *item = [VLMemTimelineItem new];
+    VLLDMemTimelineItem *item = [VLLDMemTimelineItem new];
     item.title = title ?: @"";
     item.detail = detail ?: @"";
     item.filePath = snapPath;
@@ -491,7 +491,7 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
 
 - (BOOL)restoreTimelineAtIndex:(NSUInteger)index {
     if (index >= self.timeline.count) return NO;
-    VLMemTimelineItem *item = self.timeline[index];
+    VLLDMemTimelineItem *item = self.timeline[index];
     NSFileManager *fm = [NSFileManager defaultManager];
     if (item.filePath.length == 0 || ![fm fileExistsAtPath:item.filePath]) return NO;
 
@@ -511,7 +511,7 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
 
 - (NSUInteger)restoreTimelineValuesAtIndex:(NSUInteger)index {
     if (![self canRestoreTimelineValuesAtIndex:index]) return 0;
-    VLMemTimelineItem *item = self.timeline[index];
+    VLLDMemTimelineItem *item = self.timeline[index];
     if (item.filePath.length == 0 ||
         ![[NSFileManager defaultManager] fileExistsAtPath:item.filePath]) return 0;
     return _core->restoreValuesFromFile([item.filePath UTF8String],
@@ -520,7 +520,7 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
 
 - (void)removeTimelineAtIndex:(NSUInteger)index {
     if (index >= self.timeline.count) return;
-    VLMemTimelineItem *item = self.timeline[index];
+    VLLDMemTimelineItem *item = self.timeline[index];
     if (item.filePath.length > 0) {
         [[NSFileManager defaultManager] removeItemAtPath:item.filePath error:nil];
     }
@@ -529,7 +529,7 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
 
 - (void)clearTimeline {
     NSFileManager *fm = [NSFileManager defaultManager];
-    for (VLMemTimelineItem *item in self.timeline) {
+    for (VLLDMemTimelineItem *item in self.timeline) {
         if (item.filePath.length > 0) {
             [fm removeItemAtPath:item.filePath error:nil];
         }
@@ -544,7 +544,7 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
                                 newValue:(NSString *)newValue {
     if (!oldData || oldData.length == 0) return;
 
-    VLMemWriteUndoItem *item = [VLMemWriteUndoItem new];
+    VLLDMemWriteUndoItem *item = [VLLDMemWriteUndoItem new];
     item.address = address;
     item.type = type;
     item.oldValue = oldValue ?: @"";
@@ -559,16 +559,16 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
     }
 }
 
-- (VLMemWriteUndoItem *)lastManualWriteUndoForAddress:(uint64_t)address
+- (VLLDMemWriteUndoItem *)lastManualWriteUndoForAddress:(uint64_t)address
                                                  type:(VMemDataType)type {
-    for (VLMemWriteUndoItem *item in self.manualWriteUndoStack) {
+    for (VLLDMemWriteUndoItem *item in self.manualWriteUndoStack) {
         if (item.address == address && item.type == type) return item;
     }
     return nil;
 }
 
 - (BOOL)undoLastManualWriteForAddress:(uint64_t)address type:(VMemDataType)type {
-    VLMemWriteUndoItem *item = [self lastManualWriteUndoForAddress:address type:type];
+    VLLDMemWriteUndoItem *item = [self lastManualWriteUndoForAddress:address type:type];
     if (!item) return NO;
     BOOL ok = [self writeMemory:address data:item.oldData];
     if (ok) [self.manualWriteUndoStack removeObject:item];
@@ -594,7 +594,7 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
 - (NSUInteger)performManualBatchWrites:(NSArray<NSDictionary *> *)writes {
     if (writes.count == 0 || !_core->isReady()) return 0;
 
-    VLMemWriteUndoBatch *batch = [VLMemWriteUndoBatch new];
+    VLLDMemWriteUndoBatch *batch = [VLLDMemWriteUndoBatch new];
     batch.items = [NSMutableArray array];
     batch.date = [NSDate date];
     NSMutableSet<NSString *> *captured = [NSMutableSet set];
@@ -616,7 +616,7 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
             NSString *key = [NSString stringWithFormat:@"%llX-%lu", address,
                                                        (unsigned long)type];
             if (![captured containsObject:key]) {
-                VLMemWriteUndoItem *item = [VLMemWriteUndoItem new];
+                VLLDMemWriteUndoItem *item = [VLLDMemWriteUndoItem new];
                 item.address = address;
                 item.type = type;
                 item.oldValue = oldValue;
@@ -646,12 +646,12 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
 }
 
 - (NSUInteger)undoLastManualWriteBatch {
-    VLMemWriteUndoBatch *batch = self.manualWriteUndoBatches.firstObject;
+    VLLDMemWriteUndoBatch *batch = self.manualWriteUndoBatches.firstObject;
     if (!batch) return 0;
 
-    NSMutableArray<VLMemWriteUndoItem *> *failed = [NSMutableArray array];
+    NSMutableArray<VLLDMemWriteUndoItem *> *failed = [NSMutableArray array];
     NSUInteger restored = 0;
-    for (VLMemWriteUndoItem *item in [batch.items reverseObjectEnumerator]) {
+    for (VLLDMemWriteUndoItem *item in [batch.items reverseObjectEnumerator]) {
         if ([self writeMemory:item.address data:item.oldData]) restored++;
         else [failed addObject:item];
     }
@@ -664,7 +664,7 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
                                     items:(NSArray<NSDictionary *> *)items {
     if (key.length == 0 || items.count == 0 || !_core->isReady()) return 0;
 
-    VLMemWriteUndoBatch *snapshot = [VLMemWriteUndoBatch new];
+    VLLDMemWriteUndoBatch *snapshot = [VLLDMemWriteUndoBatch new];
     snapshot.items = [NSMutableArray array];
     snapshot.date = [NSDate date];
     NSMutableSet<NSString *> *captured = [NSMutableSet set];
@@ -684,7 +684,7 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
         NSData *data = [self readMemory:address length:size];
         if (!data) continue;
 
-        VLMemWriteUndoItem *item = [VLMemWriteUndoItem new];
+        VLLDMemWriteUndoItem *item = [VLLDMemWriteUndoItem new];
         item.address = address;
         item.type = type;
         item.oldValue = value;
@@ -708,11 +708,11 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
 }
 
 - (NSUInteger)restoreValueSnapshotForKey:(NSString *)key {
-    VLMemWriteUndoBatch *snapshot = self.valueSnapshots[key];
+    VLLDMemWriteUndoBatch *snapshot = self.valueSnapshots[key];
     if (!snapshot) return 0;
 
     NSUInteger restored = 0;
-    for (VLMemWriteUndoItem *item in snapshot.items) {
+    for (VLLDMemWriteUndoItem *item in snapshot.items) {
         if ([self writeMemory:item.address data:item.oldData]) restored++;
     }
     return restored;
@@ -741,7 +741,7 @@ static vcore::MemDataType toMemDataType(VMemDataType type) {
     if (count <= 10000) {
         NSMutableArray<NSDictionary *> *writes = [NSMutableArray arrayWithCapacity:count];
         for (NSUInteger i = 0; i < count; i++) {
-            VLMemResultItem *item = [self getResultAtIndex:i type:type];
+            VLLDMemResultItem *item = [self getResultAtIndex:i type:type];
             if (!item) continue;
             VMemDataType actualType = item.type <= VMemDataTypeF64 ? item.type : type;
             [writes addObject:@{

@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.3 - VLItemEditor 实现
+ * VansonLoader L2.3 - VLLDItemEditor 实现
  * 简装版编辑器：两行布局（标题在上，控件在下）
  */
 
@@ -11,11 +11,11 @@
 UIWindow *GetSafeWindow(void);
 void showToast(NSString *msg);
 
-@interface VLItemEditorController
+@interface VLLDItemEditorController
     : UIViewController <UITableViewDelegate, UITableViewDataSource>
-@property(nonatomic, strong) VLModItem *item;
+@property(nonatomic, strong) VLLDModItem *item;
 @property(nonatomic, assign) NSInteger resultIndex;
-@property(nonatomic, weak) id<VLItemEditorDelegate> delegate;
+@property(nonatomic, weak) id<VLLDItemEditorDelegate> delegate;
 @property(nonatomic, strong) UITableView *tableView;
 @property(nonatomic, strong) UISegmentedControl *modeSegment, *typeSegment;
 @property(nonatomic, strong) UITextField *noteField, *valueField, *minField,
@@ -23,7 +23,7 @@ void showToast(NSString *msg);
 @property(nonatomic, strong) UITextField *moduleField, *offsetField, *patchHexField, *origHexField;
 @end
 
-@implementation VLItemEditorController
+@implementation VLLDItemEditorController
 
 - (void)viewDidLoad {
   [super viewDidLoad];
@@ -151,7 +151,7 @@ void showToast(NSString *msg);
     if (self.valueField.text.length > 0) cfg[@"lockValue"] = self.valueField.text;
     self.item.resultConfig[@(addr)] = cfg;
   }
-  [VLModParser saveConfig];
+  [VLLDModParser saveConfig];
   if ([self.delegate respondsToSelector:@selector(editorDidSaveItem:)])
     [self.delegate editorDidSaveItem:self.item];
   [self dismissViewControllerAnimated:YES completion:nil];
@@ -215,7 +215,7 @@ void showToast(NSString *msg);
   cell.backgroundColor = [[UIColor whiteColor] colorWithAlphaComponent:0.05];
   cell.selectionStyle = UITableViewCellSelectionStyleNone;
   
-  VLModItem *it = self.item;
+  VLLDModItem *it = self.item;
   NSInteger resIdx = self.resultIndex;
   VMUIMode mode = it.uiMode;
   VMDataType type = it.valueType;
@@ -462,12 +462,12 @@ void showToast(NSString *msg);
 }
 @end
 
-#pragma mark - VLItemEditor
+#pragma mark - VLLDItemEditor
 
-@implementation VLItemEditor
+@implementation VLLDItemEditor
 
-+ (void)showEditorForItem:(VLModItem *)item fromWindow:(UIWindow *)window delegate:(id<VLItemEditorDelegate>)delegate {
-  VLItemEditorController *vc = [[VLItemEditorController alloc] init];
++ (void)showEditorForItem:(VLLDModItem *)item fromWindow:(UIWindow *)window delegate:(id<VLLDItemEditorDelegate>)delegate {
+  VLLDItemEditorController *vc = [[VLLDItemEditorController alloc] init];
   vc.item = item;
   vc.resultIndex = -1;
   vc.delegate = delegate;
@@ -481,8 +481,8 @@ void showToast(NSString *msg);
   [[window rootViewController] presentViewController:vc animated:YES completion:nil];
 }
 
-+ (void)showEditorForResult:(VLModItem *)item atIndex:(NSInteger)index fromWindow:(UIWindow *)window delegate:(id<VLItemEditorDelegate>)delegate {
-  VLItemEditorController *vc = [[VLItemEditorController alloc] init];
++ (void)showEditorForResult:(VLLDModItem *)item atIndex:(NSInteger)index fromWindow:(UIWindow *)window delegate:(id<VLLDItemEditorDelegate>)delegate {
+  VLLDItemEditorController *vc = [[VLLDItemEditorController alloc] init];
   vc.item = item;
   vc.resultIndex = index;
   vc.delegate = delegate;

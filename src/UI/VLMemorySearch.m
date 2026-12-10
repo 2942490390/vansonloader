@@ -2,7 +2,7 @@
  * VansonLoader L2.3 - Memory Debug UI
  * 内存调试界面实现 (赛博朋克风格)
  * 参考 v2.5 优化：模糊搜索选项、筛选面板、附近搜索
- * 搜索结果已分离到独立窗口 VLMemResults
+ * 搜索结果已分离到独立窗口 VLLDMemResults
  */
 
 #import "VLMemorySearch.h"
@@ -21,18 +21,18 @@
 UIWindow *GetSafeWindow(void);
 void showToast(NSString *msg);
 
-// 触摸穿透模式（在 VLTools.m 中定义）
+// 触摸穿透模式（在 VLLDTools.m 中定义）
 extern BOOL g_touchPassthroughMode;
 
 // 前向声明：触摸穿透修复用的自定义容器视图
-@class VLDockBadge;
-@interface VLMemSearchContainerView : UIView
+@class VLLDDockBadge;
+@interface VLLDMemSearchContainerView : UIView
 @property (nonatomic, weak) UIView *contentView;
 @property (nonatomic, assign) BOOL isFocused;  // 焦点状态
 @property (nonatomic, assign) BOOL isDocked;   // 收起状态
 @property (nonatomic, assign) CGPoint dragStartPoint;  // 拖动起始点
 @property (nonatomic, assign) CGPoint contentStartCenter;  // 内容起始中心
-@property (nonatomic, strong) VLDockBadge *dockBadge;  // 可拖动的收起角标
+@property (nonatomic, strong) VLLDDockBadge *dockBadge;  // 可拖动的收起角标
 - (void)setFocused:(BOOL)focused animated:(BOOL)animated;
 - (void)dockToEdge;
 - (void)undock;
@@ -47,9 +47,9 @@ static BOOL g_isFuzzyLocked = NO;  // 模糊搜索锁定状态
 // 收藏的地址集合 (用于快速查找)
 // static NSMutableSet *g_favAddresses = nil;  // 已移除收藏功能
 
-#pragma mark - VLMemorySearch
+#pragma mark - VLLDMemorySearch
 
-@implementation VLMemorySearch
+@implementation VLLDMemorySearch
 
 + (void)setupMemoryView:(UIScrollView *)container panel:(id)panel {
     CGFloat w = container.frame.size.width;
@@ -95,7 +95,7 @@ static BOOL g_isFuzzyLocked = NO;  // 模糊搜索锁定状态
 
 + (void)openMemorySearch {
     UIWindow *w = GetSafeWindow();
-    if (w) [VLMemorySearchVC showFromWindow:w];
+    if (w) [VLLDMemorySearchVC showFromWindow:w];
 }
 
 + (UIView *)createBox:(NSString *)title y:(CGFloat)y w:(CGFloat)w h:(CGFloat)h {
@@ -129,9 +129,9 @@ static BOOL g_isFuzzyLocked = NO;  // 模糊搜索锁定状态
 @end
 
 
-#pragma mark - VLMemorySearchVC (单例模式，保持状态)
+#pragma mark - VLLDMemorySearchVC (单例模式，保持状态)
 
-@interface VLMemorySearchVC () <UITextFieldDelegate>
+@interface VLLDMemorySearchVC () <UITextFieldDelegate>
 @property (nonatomic, strong) UIView *containerView;
 @property (nonatomic, strong) UITextField *valueField;
 @property (nonatomic, strong) UISegmentedControl *typeSeg;      // 整数类型
@@ -154,28 +154,28 @@ static BOOL g_isFuzzyLocked = NO;  // 模糊搜索锁定状态
 @property (nonatomic, assign) BOOL isUISetup;
 @end
 
-static VLMemorySearchVC *g_memSearchVC = nil;
+static VLLDMemorySearchVC *g_memSearchVC = nil;
 
-@implementation VLMemorySearchVC
+@implementation VLLDMemorySearchVC
 
 + (instancetype)shared {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        g_memSearchVC = [[VLMemorySearchVC alloc] init];
+        g_memSearchVC = [[VLLDMemorySearchVC alloc] init];
     });
     return g_memSearchVC;
 }
 
 + (void)showFromWindow:(UIWindow *)window {
-    VLMemorySearchVC *vc = [self shared];
+    VLLDMemorySearchVC *vc = [self shared];
     
     if (vc.view.superview) {
         vc.view.frame = window.bounds;
         vc.containerView.center = VLCenterOfRect(VLSafeBoundsForView(vc.view));
         // 已经显示，只需要显示出来并重置焦点
         vc.view.hidden = NO;
-        if ([vc.view isKindOfClass:[VLMemSearchContainerView class]]) {
-            VLMemSearchContainerView *container = (VLMemSearchContainerView *)vc.view;
+        if ([vc.view isKindOfClass:[VLLDMemSearchContainerView class]]) {
+            VLLDMemSearchContainerView *container = (VLLDMemSearchContainerView *)vc.view;
             [container setFocused:YES animated:NO];
             // 如果是收起状态，恢复面板
             if (container.isDocked) {
@@ -209,7 +209,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
     UIWindow *w = GetSafeWindow();
     if (!w) return;
     
-    VLMemorySearchVC *vc = [self shared];
+    VLLDMemorySearchVC *vc = [self shared];
     
     // 确保视图已初始化
     if (!vc.view.superview) {
@@ -221,8 +221,8 @@ static VLMemorySearchVC *g_memSearchVC = nil;
     vc.view.alpha = 1;
     
     // 直接设置为收起状态
-    if ([vc.view isKindOfClass:[VLMemSearchContainerView class]]) {
-        VLMemSearchContainerView *container = (VLMemSearchContainerView *)vc.view;
+    if ([vc.view isKindOfClass:[VLLDMemSearchContainerView class]]) {
+        VLLDMemSearchContainerView *container = (VLLDMemSearchContainerView *)vc.view;
         container.contentView.hidden = YES;
         container.backgroundColor = [UIColor clearColor];
         container.isDocked = YES;
@@ -232,7 +232,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
 }
 
 + (void)toggle {
-    VLMemorySearchVC *vc = [self shared];
+    VLLDMemorySearchVC *vc = [self shared];
     if (vc.view.superview && !vc.view.hidden) {
         [vc hideWithAnimation];
     } else {
@@ -242,14 +242,14 @@ static VLMemorySearchVC *g_memSearchVC = nil;
 }
 
 + (void)hide {
-    VLMemorySearchVC *vc = [self shared];
+    VLLDMemorySearchVC *vc = [self shared];
     if (vc.view.superview && !vc.view.hidden) {
         [vc hideWithAnimation];
     }
 }
 
 + (BOOL)isVisible {
-    VLMemorySearchVC *vc = g_memSearchVC;
+    VLLDMemorySearchVC *vc = g_memSearchVC;
     return vc && vc.view.superview && !vc.view.hidden;
 }
 
@@ -272,12 +272,12 @@ static VLMemorySearchVC *g_memSearchVC = nil;
 - (void)close {
     [self hideWithAnimation];
     // 同时关闭搜索结果窗口
-    [VLMemResults hide];
+    [VLLDMemResults hide];
 }
 
 - (void)minimize {
-    if ([self.view isKindOfClass:[VLMemSearchContainerView class]]) {
-        [(VLMemSearchContainerView *)self.view dockToEdge];
+    if ([self.view isKindOfClass:[VLLDMemSearchContainerView class]]) {
+        [(VLLDMemSearchContainerView *)self.view dockToEdge];
     }
 }
 
@@ -320,8 +320,8 @@ static VLMemorySearchVC *g_memSearchVC = nil;
     self.isUISetup = YES;
     
     // 设置contentView引用
-    if ([self.view isKindOfClass:[VLMemSearchContainerView class]]) {
-        ((VLMemSearchContainerView *)self.view).contentView = _containerView;
+    if ([self.view isKindOfClass:[VLLDMemSearchContainerView class]]) {
+        ((VLLDMemSearchContainerView *)self.view).contentView = _containerView;
     }
     
     [self updateUIForMode];
@@ -337,7 +337,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
 - (void)loadView {
     UIWindow *window = GetSafeWindow();
     CGRect frame = window ? window.bounds : [UIScreen mainScreen].bounds;
-    VLMemSearchContainerView *customView = [[VLMemSearchContainerView alloc] initWithFrame:frame];
+    VLLDMemSearchContainerView *customView = [[VLLDMemSearchContainerView alloc] initWithFrame:frame];
     self.view = customView;
 }
 
@@ -357,8 +357,8 @@ static VLMemorySearchVC *g_memSearchVC = nil;
     [self setupUI];
     
     // 设置contentView引用，用于触摸穿透和拖动处理
-    if ([self.view isKindOfClass:[VLMemSearchContainerView class]]) {
-        VLMemSearchContainerView *container = (VLMemSearchContainerView *)self.view;
+    if ([self.view isKindOfClass:[VLLDMemSearchContainerView class]]) {
+        VLLDMemSearchContainerView *container = (VLLDMemSearchContainerView *)self.view;
         container.contentView = _containerView;
         container.isFocused = YES;
     }
@@ -540,7 +540,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
 - (void)onConsoleTap {
     // 有搜索结果时，点击打开搜索结果窗口
     if ([VMemEngine shared].resultCount > 0) {
-        [VLMemResults show];
+        [VLLDMemResults show];
     }
 }
 
@@ -795,7 +795,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
     [self updateUIForMode];
 }
 
-// bottomTabChanged 已移除，结果独立到 VLMemResults 窗口
+// bottomTabChanged 已移除，结果独立到 VLLDMemResults 窗口
 
 - (void)relayoutContainer {
     // 保存当前状态
@@ -826,8 +826,8 @@ static VLMemorySearchVC *g_memSearchVC = nil;
     _consoleLabel.text = consoleText;
     
     // 设置contentView引用
-    if ([self.view isKindOfClass:[VLMemSearchContainerView class]]) {
-        ((VLMemSearchContainerView *)self.view).contentView = _containerView;
+    if ([self.view isKindOfClass:[VLLDMemSearchContainerView class]]) {
+        ((VLLDMemSearchContainerView *)self.view).contentView = _containerView;
     }
     
     [self updateUIForMode];
@@ -940,7 +940,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
                                                   handler:^(UIAlertAction *action) {
             NSUInteger restored = [engine restoreTimelineValuesAtIndex:index];
             [self loadResults];
-            [VLMemResults show];
+            [VLLDMemResults show];
             [self logConsole:restored > 0
                 ? [NSString stringWithFormat:VL(@"Timeline_Restore_Values_Success_Fmt"), (unsigned long)restored]
                 : VL(@"Timeline_Restore_Failed")];
@@ -953,7 +953,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
 }
 
 - (void)showTimelineSheet {
-    NSArray<VLMemTimelineItem *> *items = [[VMemEngine shared] timelineItems];
+    NSArray<VLLDMemTimelineItem *> *items = [[VMemEngine shared] timelineItems];
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:VL(@"Timeline_Title")
                                                                 message:items.count > 0 ? nil : VL(@"Timeline_Empty")
                                                          preferredStyle:UIAlertControllerStyleActionSheet];
@@ -974,7 +974,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
     }
 
     for (NSUInteger i = 0; i < items.count; i++) {
-        VLMemTimelineItem *item = items[i];
+        VLLDMemTimelineItem *item = items[i];
         NSString *time = [fmt stringFromDate:item.date ?: [NSDate date]];
         NSString *title = [NSString stringWithFormat:@"%@  %@ · %lu",
                                                      time,
@@ -988,7 +988,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
                 self->_isNextScan = YES;
                 [self loadResults];
                 [self updateUIForMode];
-                [VLMemResults show];
+                [VLLDMemResults show];
                 [self logConsole:[NSString stringWithFormat:VL(@"Timeline_Restored_Fmt"), time, (unsigned long)item.resultCount]];
                 [[NSNotificationCenter defaultCenter] postNotificationName:@"VLMemResultsDidRestore" object:nil];
                 [self promptRestoreTimelineValuesAtIndex:i];
@@ -1112,7 +1112,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
                 if (count > 0) {
                     NSString *detail = [NSString stringWithFormat:@"%@ %@", [self timelineTypeName:g_currentType], val ?: @""];
                     [self captureTimelineTitle:[self timelineModeTitle:mode] detail:detail];
-                    [VLMemResults show];
+                    [VLLDMemResults show];
                 }
             });
         }];
@@ -1131,7 +1131,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
                 if (count > 0) {
                     NSString *detail = [NSString stringWithFormat:@"%@ %@", [self timelineTypeName:g_currentType], searchVal ?: @""];
                     [self captureTimelineTitle:[self timelineModeTitle:mode] detail:detail];
-                    [VLMemResults show];
+                    [VLLDMemResults show];
                 }
             });
         }];
@@ -1251,7 +1251,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
         [self logConsole:[NSString stringWithFormat:VL(@"Fuz_Repeat_Done"), (long)completed, (long)total]];
         [self updateUIForMode];
         [self loadResults];
-        if (lastCount > 0) [VLMemResults show];
+        if (lastCount > 0) [VLLDMemResults show];
         return;
     }
 
@@ -1315,7 +1315,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
             if (count > 0) {
                 NSString *detail = [self timelineTypeName:g_currentType];
                 [self captureTimelineTitle:[self timelineFilterTitle:filterMode] detail:detail];
-                [VLMemResults show];
+                [VLLDMemResults show];
             }
         });
     }];
@@ -1431,7 +1431,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
         [self logConsole:[NSString stringWithFormat:@"%@ %lu", VL(@"Mem_Found"), (unsigned long)total]];
         
         // 通知搜索结果面板更新
-        [VLMemResults notifyResultsUpdated];
+        [VLLDMemResults notifyResultsUpdated];
     }
 }
 
@@ -1489,9 +1489,9 @@ static NSTimer *g_lockTimer = nil;
 @end
 
 
-#pragma mark - VLMemSearchContainerView (触摸穿透修复)
+#pragma mark - VLLDMemSearchContainerView (触摸穿透修复)
 
-@implementation VLMemSearchContainerView
+@implementation VLLDMemSearchContainerView
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (self = [super initWithFrame:frame]) {
@@ -1503,8 +1503,8 @@ static NSTimer *g_lockTimer = nil;
 }
 
 - (void)setupDockBadge {
-    // 使用可拖动的 VLDockBadge 组件
-    _dockBadge = [[VLDockBadge alloc] initWithImage:IC(@"memory_debug") fallbackIcon:@"🔍"];
+    // 使用可拖动的 VLLDDockBadge 组件
+    _dockBadge = [[VLLDDockBadge alloc] initWithImage:IC(@"memory_debug") fallbackIcon:@"🔍"];
     _dockBadge.hidden = YES;
     __weak typeof(self) weakSelf = self;
     _dockBadge.onTap = ^{

@@ -6,7 +6,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface VLTools : NSObject
+@interface VLLDTools : NSObject
 
 + (void)setupToolsView:(UIView *)container panel:(id)panel;
 + (void)showLanguagePicker;
@@ -20,7 +20,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // 连点器管理
-@interface VLClickerManager : NSObject
+@interface VLLDClickerManager : NSObject
 + (instancetype)shared;
 - (void)addPoint;
 - (void)removeLastPoint;
@@ -30,13 +30,13 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // Dump 管理
-@interface VLDumpManager : NSObject
+@interface VLLDDumpManager : NSObject
 + (void)dumpUnityFiles;
 @end
 
 // 兼容别名
-typedef VLTools VTools;
-typedef VLClickerManager VClickerManager;
-typedef VLDumpManager VDumpManager;
+typedef VLLDTools VTools;
+typedef VLLDClickerManager VClickerManager;
+typedef VLLDDumpManager VDumpManager;
 
 NS_ASSUME_NONNULL_END

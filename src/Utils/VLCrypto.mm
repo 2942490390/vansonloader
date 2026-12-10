@@ -1,6 +1,6 @@
 #import "VLCrypto.h"
 
-@implementation VLCrypto
+@implementation VLLDCrypto
 
 + (uint32_t)getVM24Magic {
     return 0;

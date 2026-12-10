@@ -4,7 +4,7 @@
 
 #import <Foundation/Foundation.h>
 
-@interface VLScriptItem : NSObject <NSSecureCoding>
+@interface VLLDScriptItem : NSObject <NSSecureCoding>
 
 @property (nonatomic, copy) NSString *fileName;
 @property (nonatomic, copy) NSString *bundleID;
@@ -22,4 +22,4 @@
 @end
 
 // 兼容别名
-typedef VLScriptItem VScriptItem;
+typedef VLLDScriptItem VScriptItem;

@@ -1,9 +1,9 @@
 /**
  * VansonLoader - 地址操作 / 指针链 UI
- * 1. VLAddressActionSheet          长按地址弹出的操作面板（横屏两列 / 竖屏单列）
- * 2. VLOffsetCalculatorController  偏移量计算器（十进制 / 十六进制，支持正负）
- * 3. VLPtrChainConfigController    指针链搜索配置
- * 4. VLTextSheetController         特征码 / 矩阵 / 反汇编文本展示
+ * 1. VLLDAddressActionSheet          长按地址弹出的操作面板（横屏两列 / 竖屏单列）
+ * 2. VLLDOffsetCalculatorController  偏移量计算器（十进制 / 十六进制，支持正负）
+ * 3. VLLDPtrChainConfigController    指针链搜索配置
+ * 4. VLLDTextSheetController         特征码 / 矩阵 / 反汇编文本展示
  */
 
 #import <UIKit/UIKit.h>
@@ -36,7 +36,7 @@ typedef NS_ENUM(NSInteger, VLAddressAction) {
 
 #pragma mark - 搜索参数
 
-@interface VLPtrChainOptions : NSObject
+@interface VLLDPtrChainOptions : NSObject
 @property (nonatomic, assign) NSInteger levels;        // 级数
 @property (nonatomic, assign) uint64_t maxOffset;      // 偏移 HEX
 @property (nonatomic, assign) NSInteger nodesPerLevel; // 每层节点
@@ -47,7 +47,7 @@ typedef NS_ENUM(NSInteger, VLAddressAction) {
 
 #pragma mark - 长按菜单
 
-@interface VLAddressActionSheet : UIView
+@interface VLLDAddressActionSheet : UIView
 
 /**
  * @param valueText 该地址当前显示的值（按当前 tab 类型，如 F32 的 1.6373），用于「复制地址值」
@@ -62,7 +62,7 @@ typedef NS_ENUM(NSInteger, VLAddressAction) {
 #pragma mark - 偏移量计算器
 
 // 硬件断点类型选择（读取/写入/读写）
-@interface VLBpTypeSheet : NSObject
+@interface VLLDBpTypeSheet : NSObject
 // type: 0=写入 1=读取 2=读写（与 VLWatchType 数值一致）
 + (void)showForAddress:(uint64_t)address onSelect:(void (^)(NSInteger type))block;
 @end
@@ -75,7 +75,7 @@ extern "C" size_t VLWatchBytesForAddress(uint64_t address, size_t preferred);
 size_t VLWatchBytesForAddress(uint64_t address, size_t preferred);
 #endif
 
-@interface VLOffsetCalculatorController : UIViewController
+@interface VLLDOffsetCalculatorController : UIViewController
 
 /**
  * @param onResult 确定后回调：offset 为带符号偏移，newAddress 为计算结果
@@ -87,7 +87,7 @@ size_t VLWatchBytesForAddress(uint64_t address, size_t preferred);
 
 #pragma mark - 计算结果
 
-@interface VLCalcResultController : UIViewController
+@interface VLLDCalcResultController : UIViewController
 
 + (void)presentBase:(uint64_t)base
              offset:(int64_t)offset
@@ -98,9 +98,9 @@ size_t VLWatchBytesForAddress(uint64_t address, size_t preferred);
 
 #pragma mark - 配置弹窗
 
-@interface VLPtrChainConfigController : UIViewController
+@interface VLLDPtrChainConfigController : UIViewController
 
-@property (nonatomic, copy) void (^onConfirm)(VLPtrChainOptions *options);
+@property (nonatomic, copy) void (^onConfirm)(VLLDPtrChainOptions *options);
 @property (nonatomic, copy) void (^onCancel)(void);
 @property (nonatomic, copy) NSArray<NSString *> *moduleNames;
 // 当前进程主可执行文件的 basename（“主模块”档位）；为空时不展示主模块项
@@ -114,7 +114,7 @@ size_t VLWatchBytesForAddress(uint64_t address, size_t preferred);
 
 #pragma mark - 文本展示
 
-@interface VLTextSheetController : UIViewController
+@interface VLLDTextSheetController : UIViewController
 
 + (void)presentTitle:(NSString *)title
                 lines:(NSArray<NSString *> *)lines

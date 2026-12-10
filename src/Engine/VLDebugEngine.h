@@ -9,7 +9,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // 堆栈帧
-@interface VLStackFrame : NSObject
+@interface VLLDStackFrame : NSObject
 @property (nonatomic, assign) uint64_t pc;
 @property (nonatomic, copy) NSString *imageName;
 @property (nonatomic, assign) uint64_t imageBase;
@@ -17,14 +17,14 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // 断点触发记录
-@interface VLWatchHit : NSObject
+@interface VLLDWatchHit : NSObject
 @property (nonatomic, assign) uint32_t slotIndex;
 @property (nonatomic, assign) uint64_t pc;
 @property (nonatomic, assign) uint64_t address;
 @property (nonatomic, assign) uint64_t newValue;
 @property (nonatomic, copy) NSString *imageName;
 @property (nonatomic, assign) uint64_t offset;
-@property (nonatomic, strong) NSArray<VLStackFrame *> *stackTrace;
+@property (nonatomic, strong) NSArray<VLLDStackFrame *> *stackTrace;
 @property (nonatomic, assign) double timestamp;
 @end
 
@@ -44,9 +44,9 @@ typedef NS_ENUM(NSUInteger, VLWatchSize) {
 };
 
 // 触发回调
-typedef void (^VLWatchHitBlock)(VLWatchHit *hit);
+typedef void (^VLWatchHitBlock)(VLLDWatchHit *hit);
 
-@interface VLDebugEngine : NSObject
+@interface VLLDDebugEngine : NSObject
 
 + (instancetype)shared;
 
@@ -74,7 +74,7 @@ typedef void (^VLWatchHitBlock)(VLWatchHit *hit);
 - (uint64_t)slotAddress:(uint32_t)index;
 
 // 触发记录
-- (NSArray<VLWatchHit *> *)hitsForSlot:(uint32_t)index;
+- (NSArray<VLLDWatchHit *> *)hitsForSlot:(uint32_t)index;
 - (void)clearHitsForSlot:(uint32_t)index;
 - (void)clearAllHits;
 

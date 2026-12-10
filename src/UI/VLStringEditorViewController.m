@@ -3,13 +3,13 @@
 #import "../Utils/VLLocalization.h"
 #define STRING_TEXT(key) VL(key)
 
-@interface VLStringEditorViewController () <UITextViewDelegate, UITableViewDataSource, UITableViewDelegate>
+@interface VLLDStringEditorViewController () <UITextViewDelegate, UITableViewDataSource, UITableViewDelegate>
 @property(nonatomic, strong) UITextView *textView;
 @property(nonatomic, strong) UILabel *detailLabel;
 @property(nonatomic, strong) UILabel *countLabel;
 @property(nonatomic, strong) UITableView *contextTable;
 @property(nonatomic, strong) UIStackView *headerStack;
-@property(nonatomic, copy) NSArray<VLStringMemoryRecord *> *contextRecords;
+@property(nonatomic, copy) NSArray<VLLDStringMemoryRecord *> *contextRecords;
 @property(nonatomic, strong) NSLayoutConstraint *textBottomConstraint;
 @property(nonatomic, strong) NSLayoutConstraint *headerTopConstraint;
 @property(nonatomic, strong) NSLayoutConstraint *textTopConstraint;
@@ -21,7 +21,7 @@
 @property(nonatomic) BOOL hasShownContext;
 @end
 
-@implementation VLStringEditorViewController
+@implementation VLLDStringEditorViewController
 
 - (void)viewDidLoad {
   [super viewDidLoad];
@@ -172,7 +172,7 @@
   [self.contextTable layoutIfNeeded];
   if (self.contextTable.bounds.size.height <= 0) return;
   for (NSUInteger i = 0; i < self.contextRecords.count; i++) {
-    VLStringMemoryRecord *record = self.contextRecords[i];
+    VLLDStringMemoryRecord *record = self.contextRecords[i];
     if (self.session.address >= record.address &&
         self.session.address - record.address < record.bytes.length) {
       [self.contextTable scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:i inSection:0]
@@ -183,11 +183,11 @@
 }
 
 - (void)updateCount {
-  VLStringMemorySession *s = self.session;
+  VLLDStringMemorySession *s = self.session;
   self.detailLabel.text = s.originalBytes.length ? [NSString stringWithFormat:@"0x%llX – 0x%llX\n%@",
       (unsigned long long)s.address, (unsigned long long)(s.address + s.originalBytes.length - 1),
       STRING_TEXT(s.rangeMode ? @"Str_Range_Mode" : @"Str_Single_Mode")] : STRING_TEXT(@"Str_Read_Failed");
-  NSData *bytes = s.rangeMode ? [VLStringMemorySession dataForEscapedText:self.textView.text] :
+  NSData *bytes = s.rangeMode ? [VLLDStringMemorySession dataForEscapedText:self.textView.text] :
       [self.textView.text dataUsingEncoding:NSUTF8StringEncoding];
   NSString *error = nil;
   BOOL valid = s.originalBytes.length && [s dataForDraft:self.textView.text error:&error] != nil;
@@ -214,7 +214,7 @@
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
   UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"StringContext"];
   if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"StringContext"];
-  VLStringMemoryRecord *record = self.contextRecords[path.row];
+  VLLDStringMemoryRecord *record = self.contextRecords[path.row];
   cell.textLabel.text = [record.text stringByReplacingOccurrencesOfString:@"\n" withString:@" ↵ "];
   cell.textLabel.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightRegular];
   cell.detailTextLabel.text = [NSString stringWithFormat:@"0x%llX · %lu B%@",
@@ -229,7 +229,7 @@
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path {
-  VLStringMemoryRecord *record = self.contextRecords[path.row];
+  VLLDStringMemoryRecord *record = self.contextRecords[path.row];
   [self resolveDraft:^{
     NSString *error = nil;
     if ([self.session openStringAtAddress:record.address error:&error]) [self updateSelection];
@@ -242,7 +242,7 @@
 
 - (void)loadContextBefore:(BOOL)before {
   NSIndexPath *first = self.contextTable.indexPathsForVisibleRows.firstObject;
-  VLStringMemoryRecord *anchor = first && first.row < self.contextRecords.count ? self.contextRecords[first.row] : nil;
+  VLLDStringMemoryRecord *anchor = first && first.row < self.contextRecords.count ? self.contextRecords[first.row] : nil;
   CGFloat offset = first ? self.contextTable.contentOffset.y - first.row * 56 : 0;
   NSString *error = nil;
   if (![self.session loadMoreBefore:before error:&error]) { [self showMessage:error]; return; }
@@ -250,7 +250,7 @@
   [self.contextTable layoutIfNeeded];
   if (anchor) {
     for (NSUInteger i = 0; i < self.contextRecords.count; i++) {
-      VLStringMemoryRecord *record = self.contextRecords[i];
+      VLLDStringMemoryRecord *record = self.contextRecords[i];
       if (anchor.address >= record.address && anchor.address - record.address < record.bytes.length) {
         CGFloat maxY = MAX(0, self.contextTable.contentSize.height - self.contextTable.bounds.size.height);
         self.contextTable.contentOffset = CGPointMake(0, MIN(maxY, MAX(0, i * 56 + offset)));
@@ -319,8 +319,8 @@
         handler:^(UIAlertAction *a) {
           uint64_t start = 0, end = 0;
           NSString *error = nil;
-          if (![VLStringMemorySession parseAddress:alert.textFields[0].text value:&start] ||
-              ![VLStringMemorySession parseAddress:alert.textFields[1].text value:&end]) error = @"Str_Invalid_Range";
+          if (![VLLDStringMemorySession parseAddress:alert.textFields[0].text value:&start] ||
+              ![VLLDStringMemorySession parseAddress:alert.textFields[1].text value:&end]) error = @"Str_Invalid_Range";
           else if ([self.session openRangeFrom:start through:end error:&error]) [self updateSelection];
           if (error) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 3), dispatch_get_main_queue(), ^{ [self showMessage:error]; });
         }]];
@@ -331,7 +331,7 @@
 - (void)reloadSelection {
   [self resolveDraft:^{
     NSString *error = nil;
-    VLStringMemorySession *s = self.session;
+    VLLDStringMemorySession *s = self.session;
     BOOL ok = s.rangeMode ? [s openRangeFrom:s.address through:s.address + s.originalBytes.length - 1 error:&error] :
         [s openStringAtAddress:s.address ?: self.initialAddress error:&error];
     if (ok) {

@@ -8,7 +8,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@protocol VLScriptManagerExports <JSExport>
+@protocol VLLDScriptManagerExports <JSExport>
 
 // 日志
 - (void)log:(NSString *)msg;
@@ -87,7 +87,7 @@ JSExportAs(readRVA,
 
 @end
 
-@interface VLScriptManager : NSObject <VLScriptManagerExports>
+@interface VLLDScriptManager : NSObject <VLLDScriptManagerExports>
 
 + (instancetype)shared;
 
@@ -102,6 +102,6 @@ JSExportAs(readRVA,
 @end
 
 // Backward compatibility
-typedef VLScriptManager VScriptManager;
+typedef VLLDScriptManager VScriptManager;
 
 NS_ASSUME_NONNULL_END

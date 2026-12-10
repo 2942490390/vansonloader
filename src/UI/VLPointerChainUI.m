@@ -78,7 +78,7 @@ static UIViewController *VLCUITopController(void) {
 
 #pragma mark - Options
 
-@implementation VLPtrChainOptions
+@implementation VLLDPtrChainOptions
 - (instancetype)init {
     if (self = [super init]) {
         _levels = 7;
@@ -94,7 +94,7 @@ static UIViewController *VLCUITopController(void) {
 
 #pragma mark - 长按操作面板
 
-@interface VLAddressActionSheet ()
+@interface VLLDAddressActionSheet ()
 @property (nonatomic, strong) UIView *dimView;
 @property (nonatomic, strong) UIView *cardView;
 @property (nonatomic, copy) void (^handler)(VLAddressAction);
@@ -103,7 +103,7 @@ static UIViewController *VLCUITopController(void) {
 @property (nonatomic, copy) NSString *titleText;
 @end
 
-@implementation VLAddressActionSheet {
+@implementation VLLDAddressActionSheet {
     CGSize _vlBuiltSize;
 }
 
@@ -114,7 +114,7 @@ static UIViewController *VLCUITopController(void) {
     UIWindow *window = GetSafeWindow();
     if (!window) return;
 
-    VLAddressActionSheet *sheet = [[VLAddressActionSheet alloc] initWithFrame:window.bounds];
+    VLLDAddressActionSheet *sheet = [[VLLDAddressActionSheet alloc] initWithFrame:window.bounds];
     sheet.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     sheet.address = address;
     sheet.valueText = valueText;
@@ -301,13 +301,13 @@ size_t VLWatchBytesForAddress(uint64_t address, size_t preferred) {
     return preferred;
 }
 
-@interface VLBpSheetView : UIView
+@interface VLLDBpSheetView : UIView
 @property (nonatomic, copy) void (^onSelect)(NSInteger type);
 @property (nonatomic, strong) UIView *cardView;
 @property (nonatomic, strong) UIView *dimView;
 @end
 
-@implementation VLBpSheetView {
+@implementation VLLDBpSheetView {
     uint64_t _address;
 }
 
@@ -420,12 +420,12 @@ size_t VLWatchBytesForAddress(uint64_t address, size_t preferred) {
 
 @end
 
-@implementation VLBpTypeSheet
+@implementation VLLDBpTypeSheet
 
 + (void)showForAddress:(uint64_t)address onSelect:(void (^)(NSInteger))block {
     UIWindow *window = GetSafeWindow();
     if (!window) return;
-    VLBpSheetView *sheet = [[VLBpSheetView alloc] initWithFrame:window.bounds address:address];
+    VLLDBpSheetView *sheet = [[VLLDBpSheetView alloc] initWithFrame:window.bounds address:address];
     sheet.onSelect = block;
     sheet.dimView.alpha = 0;
     sheet.cardView.alpha = 0;
@@ -440,7 +440,7 @@ size_t VLWatchBytesForAddress(uint64_t address, size_t preferred) {
 
 #pragma mark - 偏移量计算器
 
-@interface VLOffsetCalculatorController ()
+@interface VLLDOffsetCalculatorController ()
 @property (nonatomic, assign) uint64_t address;
 @property (nonatomic, copy) void (^onResult)(int64_t offset, uint64_t newAddress);
 @property (nonatomic, strong) NSMutableString *input;
@@ -450,12 +450,12 @@ size_t VLWatchBytesForAddress(uint64_t address, size_t preferred) {
 @property (nonatomic, strong) UIView *card;
 @end
 
-@implementation VLOffsetCalculatorController {
+@implementation VLLDOffsetCalculatorController {
     CGSize _vlBuiltSize;
 }
 
 + (void)presentForAddress:(uint64_t)address onResult:(void (^)(int64_t, uint64_t))onResult {
-    VLOffsetCalculatorController *vc = [[VLOffsetCalculatorController alloc] initWithNibName:nil bundle:nil];
+    VLLDOffsetCalculatorController *vc = [[VLLDOffsetCalculatorController alloc] initWithNibName:nil bundle:nil];
     vc.address = address;
     vc.onResult = onResult;
     vc.input = [NSMutableString string];
@@ -728,20 +728,20 @@ static NSString *VLFormatSignedHex(int64_t v) {
 
 #pragma mark - 计算结果
 
-@interface VLCalcResultController ()
+@interface VLLDCalcResultController ()
 @property (nonatomic, assign) uint64_t baseAddress;
 @property (nonatomic, assign) int64_t offsetValue;
 @property (nonatomic, assign) uint64_t resultAddress;
 @property (nonatomic, copy) void (^gotoBlock)(uint64_t);
 @end
 
-@implementation VLCalcResultController {
+@implementation VLLDCalcResultController {
     CGSize _vlBuiltSize;
 }
 
 + (void)presentBase:(uint64_t)base offset:(int64_t)offset result:(uint64_t)result
              onGoto:(void (^)(uint64_t))onGoto {
-    VLCalcResultController *vc = [[VLCalcResultController alloc] initWithNibName:nil bundle:nil];
+    VLLDCalcResultController *vc = [[VLLDCalcResultController alloc] initWithNibName:nil bundle:nil];
     vc.baseAddress = base;
     vc.offsetValue = offset;
     vc.resultAddress = result;
@@ -856,7 +856,7 @@ static NSString *VLFormatSignedHex(int64_t v) {
 
 #pragma mark - 配置弹窗
 
-@interface VLPtrChainConfigController () <UITextFieldDelegate>
+@interface VLLDPtrChainConfigController () <UITextFieldDelegate>
 @property (nonatomic, assign) uint64_t address;
 @property (nonatomic, strong) UIView *card;
 @property (nonatomic, strong) UIScrollView *scroll;
@@ -877,7 +877,7 @@ static NSString *VLFormatSignedHex(int64_t v) {
 @property (nonatomic, copy, nullable) NSString *selectedModule;
 @end
 
-@implementation VLPtrChainConfigController {
+@implementation VLLDPtrChainConfigController {
     CGSize _vlBuiltSize;
 }
 
@@ -1457,7 +1457,7 @@ static NSString *VLFormatSignedHex(int64_t v) {
         }
     }
 
-    VLPtrChainOptions *options = [VLPtrChainOptions new];
+    VLLDPtrChainOptions *options = [VLLDPtrChainOptions new];
     options.levels = levels;
     options.maxOffset = (uint64_t)off;
     options.nodesPerLevel = nodes;
@@ -1465,7 +1465,7 @@ static NSString *VLFormatSignedHex(int64_t v) {
     options.maxChains = maxChains;
     options.moduleName = self.selectedMain ? self.mainModuleName : self.selectedModule;
 
-    void (^cb)(VLPtrChainOptions *) = self.onConfirm;
+    void (^cb)(VLLDPtrChainOptions *) = self.onConfirm;
     [self dismissViewControllerAnimated:YES completion:^{
         if (cb) cb(options);
     }];
@@ -1482,20 +1482,20 @@ static NSString *VLFormatSignedHex(int64_t v) {
 
 #pragma mark - 文本展示
 
-@interface VLTextSheetController ()
+@interface VLLDTextSheetController ()
 @property (nonatomic, copy) NSString *text;
 @property (nonatomic, copy) NSString *sheetTitle;
 @property (nonatomic, assign) uint64_t address;
 @end
 
-@implementation VLTextSheetController {
+@implementation VLLDTextSheetController {
     CGSize _vlBuiltSize;
 }
 
 + (void)presentTitle:(NSString *)title
                 lines:(NSArray<NSString *> *)lines
               address:(uint64_t)address {
-    VLTextSheetController *vc = [[VLTextSheetController alloc] initWithNibName:nil bundle:nil];
+    VLLDTextSheetController *vc = [[VLLDTextSheetController alloc] initWithNibName:nil bundle:nil];
     vc.sheetTitle = title;
     vc.text = [lines componentsJoinedByString:@"\n"];
     vc.address = address;

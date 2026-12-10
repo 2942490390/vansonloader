@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.3 - VLToolbox 实现
+ * VansonLoader L2.3 - VLLDToolbox 实现
  * 工具箱悬浮容器 (内存、指针、RVA、特征码、脚本)
  */
 
@@ -38,24 +38,24 @@ static CGRect VLToolboxSafeFrame(UIView *view) {
     return CGRectIsEmpty(safeFrame) ? view.bounds : safeFrame;
 }
 
-// 触摸穿透模式（在 VLTools.m 中定义）
+// 触摸穿透模式（在 VLLDTools.m 中定义）
 extern BOOL g_touchPassthroughMode;
 
-#pragma mark - VLToolboxContainerView (触摸穿透处理)
+#pragma mark - VLLDToolboxContainerView (触摸穿透处理)
 
-@interface VLToolboxContainerView : UIView
+@interface VLLDToolboxContainerView : UIView
 @property (nonatomic, weak) UIView *contentView;
 @property (nonatomic, assign) BOOL isFocused;
 @property (nonatomic, assign) BOOL isDocked;
 @property (nonatomic, assign) CGPoint dragStartPoint;
 @property (nonatomic, assign) CGPoint contentStartCenter;
-@property (nonatomic, strong) VLDockBadge *dockBadge;
+@property (nonatomic, strong) VLLDDockBadge *dockBadge;
 - (void)setFocused:(BOOL)focused animated:(BOOL)animated;
 - (void)dockToEdge;
 - (void)undock;
 @end
 
-@implementation VLToolboxContainerView
+@implementation VLLDToolboxContainerView
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (self = [super initWithFrame:frame]) {
@@ -67,7 +67,7 @@ extern BOOL g_touchPassthroughMode;
 }
 
 - (void)setupDockBadge {
-    _dockBadge = [[VLDockBadge alloc] initWithImage:IC(@"toolbox") fallbackIcon:@"🧰"];
+    _dockBadge = [[VLLDDockBadge alloc] initWithImage:IC(@"toolbox") fallbackIcon:@"🧰"];
     _dockBadge.hidden = YES;
     __weak typeof(self) weakSelf = self;
     _dockBadge.onTap = ^{
@@ -209,9 +209,9 @@ extern BOOL g_touchPassthroughMode;
 
 @end
 
-#pragma mark - VLToolboxImpl
+#pragma mark - VLLDToolboxImpl
 
-@interface VLToolboxImpl : UIViewController <UITableViewDelegate, UITableViewDataSource, VLModCellDelegate, VLItemEditorDelegate, UIDocumentPickerDelegate, UITableViewDragDelegate, UITableViewDropDelegate>
+@interface VLLDToolboxImpl : UIViewController <UITableViewDelegate, UITableViewDataSource, VLLDModCellDelegate, VLLDItemEditorDelegate, UIDocumentPickerDelegate, UITableViewDragDelegate, UITableViewDropDelegate>
 @property (nonatomic, strong) UIView *panelView;
 @property (nonatomic, strong) UISegmentedControl *tabSeg;
 @property (nonatomic, strong) UITableView *tableView;
@@ -228,13 +228,13 @@ extern BOOL g_touchPassthroughMode;
 - (void)updatePageLabel;
 @end
 
-static VLToolboxImpl *g_toolbox = nil;
+static VLLDToolboxImpl *g_toolbox = nil;
 static NSMutableArray *g_toolboxMemResults = nil;
 static NSTimer *g_toolboxLockTimer = nil;
 static BOOL g_toolboxNotificationsRegistered = NO;
 
 // 内存项模型 (复用)
-@interface VLToolboxMemItem : NSObject
+@interface VLLDToolboxMemItem : NSObject
 @property (nonatomic, assign) uint64_t address;
 @property (nonatomic, assign) VMemDataType dataType;
 @property (nonatomic, copy) NSString *note;
@@ -243,7 +243,7 @@ static BOOL g_toolboxNotificationsRegistered = NO;
 @property (nonatomic, copy) NSString *lockValue;
 @end
 
-@implementation VLToolboxMemItem
+@implementation VLLDToolboxMemItem
 @end
 
 #pragma mark - 全局通知处理（确保工具箱未打开时也能接收锁定通知）
@@ -255,7 +255,7 @@ static void VLToolbox_OnMemItemLocked(NSNotification *notification) {
     if (!g_toolboxMemResults) g_toolboxMemResults = [NSMutableArray array];
     
     uint64_t address = [dict[@"address"] unsignedLongLongValue];
-    for (VLToolboxMemItem *existing in g_toolboxMemResults) {
+    for (VLLDToolboxMemItem *existing in g_toolboxMemResults) {
         if (existing.address == address) {
             existing.isLocked = YES;
             existing.lockValue = dict[@"currentValue"];
@@ -269,7 +269,7 @@ static void VLToolbox_OnMemItemLocked(NSNotification *notification) {
         }
     }
     
-    VLToolboxMemItem *item = [[VLToolboxMemItem alloc] init];
+    VLLDToolboxMemItem *item = [[VLLDToolboxMemItem alloc] init];
     item.address = address;
     item.dataType = (VMemDataType)[dict[@"dataType"] unsignedIntegerValue];
     item.currentValue = dict[@"currentValue"];
@@ -291,8 +291,8 @@ static void VLToolbox_OnMemItemUnlocked(NSNotification *notification) {
     
     if (!g_toolboxMemResults) return;
     
-    VLToolboxMemItem *toRemove = nil;
-    for (VLToolboxMemItem *item in g_toolboxMemResults) {
+    VLLDToolboxMemItem *toRemove = nil;
+    for (VLLDToolboxMemItem *item in g_toolboxMemResults) {
         if (item.address == address) {
             toRemove = item;
             break;
@@ -337,12 +337,12 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
     }];
 }
 
-@implementation VLToolboxImpl
+@implementation VLLDToolboxImpl
 
 + (instancetype)shared {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        g_toolbox = [[VLToolboxImpl alloc] init];
+        g_toolbox = [[VLLDToolboxImpl alloc] init];
     });
     return g_toolbox;
 }
@@ -369,7 +369,7 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
 - (void)loadView {
     UIWindow *window = GetSafeWindow();
     CGRect frame = window ? window.bounds : [UIScreen mainScreen].bounds;
-    VLToolboxContainerView *container = [[VLToolboxContainerView alloc] initWithFrame:frame];
+    VLLDToolboxContainerView *container = [[VLLDToolboxContainerView alloc] initWithFrame:frame];
     self.view = container;
 }
 
@@ -378,8 +378,8 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
     self.view.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.4];
     [self setupUI];
     
-    if ([self.view isKindOfClass:[VLToolboxContainerView class]]) {
-        ((VLToolboxContainerView *)self.view).contentView = _panelView;
+    if ([self.view isKindOfClass:[VLLDToolboxContainerView class]]) {
+        ((VLLDToolboxContainerView *)self.view).contentView = _panelView;
     }
     
     // 锁定定时器
@@ -557,7 +557,7 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
     static NSString * const snapshotKey = @"toolbox-memory";
     VMemEngine *engine = [VMemEngine shared];
     NSMutableArray<NSDictionary *> *items = [NSMutableArray array];
-    for (VLToolboxMemItem *item in g_toolboxMemResults) {
+    for (VLLDToolboxMemItem *item in g_toolboxMemResults) {
         [items addObject:@{@"address": @(item.address), @"type": @(item.dataType)}];
     }
 
@@ -576,7 +576,7 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
                                                        style:UIAlertActionStyleDefault
                                                      handler:^(__unused UIAlertAction *action) {
         NSUInteger count = [engine restoreValueSnapshotForKey:snapshotKey];
-        for (VLToolboxMemItem *item in g_toolboxMemResults) {
+        for (VLLDToolboxMemItem *item in g_toolboxMemResults) {
             NSString *value = [engine readAddress:item.address type:item.dataType];
             if (value) {
                 item.currentValue = value;
@@ -776,15 +776,15 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
 }
 
 - (void)minimize {
-    if ([self.view isKindOfClass:[VLToolboxContainerView class]]) {
-        [(VLToolboxContainerView *)self.view dockToEdge];
+    if ([self.view isKindOfClass:[VLLDToolboxContainerView class]]) {
+        [(VLLDToolboxContainerView *)self.view dockToEdge];
     }
 }
 
 - (void)showWithAnimation {
     self.view.hidden = NO;
-    if ([self.view isKindOfClass:[VLToolboxContainerView class]]) {
-        [(VLToolboxContainerView *)self.view setFocused:YES animated:NO];
+    if ([self.view isKindOfClass:[VLLDToolboxContainerView class]]) {
+        [(VLLDToolboxContainerView *)self.view setFocused:YES animated:NO];
     }
     _panelView.transform = CGAffineTransformMakeScale(0.9, 0.9);
     _panelView.alpha = 0;
@@ -833,7 +833,7 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
     
     [g_toolboxMemResults removeAllObjects];
     for (NSDictionary *dict in items) {
-        VLToolboxMemItem *item = [[VLToolboxMemItem alloc] init];
+        VLLDToolboxMemItem *item = [[VLLDToolboxMemItem alloc] init];
         item.address = [dict[@"address"] unsignedLongLongValue];
         item.dataType = (VMemDataType)[dict[@"dataType"] unsignedIntegerValue];
         item.currentValue = dict[@"currentValue"];
@@ -851,7 +851,7 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
     VMemEngine *engine = [VMemEngine shared];
     if (!engine.isReady) return;
     
-    for (VLToolboxMemItem *item in g_toolboxMemResults) {
+    for (VLLDToolboxMemItem *item in g_toolboxMemResults) {
         if (item.isLocked && item.lockValue) {
             [engine writeAddress:item.address value:item.lockValue type:item.dataType];
         }
@@ -974,7 +974,7 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
     NSArray *paged = [self pagedDataSource];
     if (indexPath.row >= (NSInteger)paged.count) return cell;
 
-    VLToolboxMemItem *item = paged[indexPath.row];
+    VLLDToolboxMemItem *item = paged[indexPath.row];
     NSString *currentVal = [[VMemEngine shared] readAddress:item.address type:item.dataType];
     if (currentVal) item.currentValue = currentVal;
 
@@ -1130,13 +1130,13 @@ static BOOL VLScriptUsesRVA(NSString *content) {
     if (_currentTab == 0) {
         NSArray *paged = [self pagedDataSource];
         if (indexPath.row >= (NSInteger)paged.count) return;
-        VLToolboxMemItem *item = paged[indexPath.row];
+        VLLDToolboxMemItem *item = paged[indexPath.row];
         NSInteger actualIndex = _currentPage * _itemsPerPage + indexPath.row;
         [self showMemItemEditor:item atIndex:actualIndex];
     }
 }
 
-- (void)showMemItemEditor:(VLToolboxMemItem *)item atIndex:(NSUInteger)index {
+- (void)showMemItemEditor:(VLLDToolboxMemItem *)item atIndex:(NSUInteger)index {
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:@"0x%llX", item.address] message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     
     [ac addAction:[UIAlertAction actionWithTitle:VL(@"Btn_Modify") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
@@ -1166,7 +1166,7 @@ static BOOL VLScriptUsesRVA(NSString *content) {
     [[GetSafeWindow() rootViewController] presentViewController:ac animated:YES completion:nil];
 }
 
-- (void)showMemValueEditor:(VLToolboxMemItem *)item {
+- (void)showMemValueEditor:(VLLDToolboxMemItem *)item {
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:@"0x%llX", item.address] message:nil preferredStyle:UIAlertControllerStyleAlert];
     
     [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) {
@@ -1194,7 +1194,7 @@ static BOOL VLScriptUsesRVA(NSString *content) {
     [[GetSafeWindow() rootViewController] presentViewController:ac animated:YES completion:nil];
 }
 
-#pragma mark - VLModCellDelegate
+#pragma mark - VLLDModCellDelegate
 
 - (void)cellDidRequestEdit:(VModItem *)item {
     if (item.type == VModTypePointer || item.type == VModTypeRVA || item.type == VModTypeSignature) {
@@ -1386,7 +1386,7 @@ static BOOL VLScriptUsesRVA(NSString *content) {
     [self updatePageLabel];
 }
 
-#pragma mark - VLItemEditorDelegate
+#pragma mark - VLLDItemEditorDelegate
 
 - (void)editorDidSaveItem:(VModItem *)item {
     [_tableView reloadData];
@@ -1408,12 +1408,12 @@ static BOOL VLScriptUsesRVA(NSString *content) {
 
 @end
 
-#pragma mark - VLToolbox
+#pragma mark - VLLDToolbox
 
-@implementation VLToolbox
+@implementation VLLDToolbox
 
 + (void)initialize {
-    if (self == [VLToolbox class]) {
+    if (self == [VLLDToolbox class]) {
         // 注册全局通知，确保工具箱未打开时也能接收锁定通知
         VLToolbox_RegisterGlobalNotifications();
     }
@@ -1423,7 +1423,7 @@ static BOOL VLScriptUsesRVA(NSString *content) {
     UIWindow *w = GetSafeWindow();
     if (!w) return;
     
-    VLToolboxImpl *vc = [VLToolboxImpl shared];
+    VLLDToolboxImpl *vc = [VLLDToolboxImpl shared];
     if (vc.view.superview && !vc.view.hidden) return;
     
     if (!vc.view.superview) {
@@ -1440,7 +1440,7 @@ static BOOL VLScriptUsesRVA(NSString *content) {
     UIWindow *w = GetSafeWindow();
     if (!w) return;
     
-    VLToolboxImpl *vc = [VLToolboxImpl shared];
+    VLLDToolboxImpl *vc = [VLLDToolboxImpl shared];
     
     if (!vc.view.superview) {
         vc.view.frame = w.bounds;
@@ -1451,8 +1451,8 @@ static BOOL VLScriptUsesRVA(NSString *content) {
     vc.view.backgroundColor = [UIColor clearColor];
     
     // 直接设置为收起状态
-    if ([vc.view isKindOfClass:[VLToolboxContainerView class]]) {
-        VLToolboxContainerView *container = (VLToolboxContainerView *)vc.view;
+    if ([vc.view isKindOfClass:[VLLDToolboxContainerView class]]) {
+        VLLDToolboxContainerView *container = (VLLDToolboxContainerView *)vc.view;
         container.contentView.hidden = YES;
         container.isDocked = YES;
         container.isFocused = NO;
@@ -1462,11 +1462,11 @@ static BOOL VLScriptUsesRVA(NSString *content) {
 }
 
 + (void)hide {
-    [[VLToolboxImpl shared] hideWithAnimation];
+    [[VLLDToolboxImpl shared] hideWithAnimation];
 }
 
 + (void)toggle {
-    VLToolboxImpl *vc = [VLToolboxImpl shared];
+    VLLDToolboxImpl *vc = [VLLDToolboxImpl shared];
     if (vc.view.superview && !vc.view.hidden) {
         [self hide];
     } else {
@@ -1475,12 +1475,12 @@ static BOOL VLScriptUsesRVA(NSString *content) {
 }
 
 + (BOOL)isVisible {
-    VLToolboxImpl *vc = g_toolbox;
+    VLLDToolboxImpl *vc = g_toolbox;
     return vc && vc.view.superview && !vc.view.hidden;
 }
 
 + (void)reloadData {
-    [[VLToolboxImpl shared].tableView reloadData];
+    [[VLLDToolboxImpl shared].tableView reloadData];
 }
 
 @end

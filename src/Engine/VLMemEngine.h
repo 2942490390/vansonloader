@@ -46,14 +46,14 @@ typedef NS_ENUM(NSUInteger, VMemFilterMode) {
 };
 
 // 搜索结果项
-@interface VLMemResultItem : NSObject
+@interface VLLDMemResultItem : NSObject
 @property (nonatomic, assign) uint64_t address;
 @property (nonatomic, assign) VMemDataType type;
 @property (nonatomic, copy, nullable) NSString *valueStr;
 @property (nonatomic, strong, nullable) NSNumber *prevValue;
 @end
 
-@interface VLMemTimelineItem : NSObject
+@interface VLLDMemTimelineItem : NSObject
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSString *detail;
 @property (nonatomic, copy) NSString *filePath;
@@ -62,7 +62,7 @@ typedef NS_ENUM(NSUInteger, VMemFilterMode) {
 @property (nonatomic, assign) VMemDataType dataType;
 @end
 
-@interface VLMemWriteUndoItem : NSObject
+@interface VLLDMemWriteUndoItem : NSObject
 @property (nonatomic, assign) uint64_t address;
 @property (nonatomic, assign) VMemDataType type;
 @property (nonatomic, copy) NSString *oldValue;
@@ -71,16 +71,16 @@ typedef NS_ENUM(NSUInteger, VMemFilterMode) {
 @property (nonatomic, strong) NSDate *date;
 @end
 
-@interface VLMemWriteUndoBatch : NSObject
-@property (nonatomic, strong) NSMutableArray<VLMemWriteUndoItem *> *items;
+@interface VLLDMemWriteUndoBatch : NSObject
+@property (nonatomic, strong) NSMutableArray<VLLDMemWriteUndoItem *> *items;
 @property (nonatomic, strong) NSDate *date;
 @end
 
 // Backward compatibility
-typedef VLMemResultItem VMemResultItem;
+typedef VLLDMemResultItem VMemResultItem;
 
 // 内存引擎
-@interface VLMemEngine : NSObject
+@interface VLLDMemEngine : NSObject
 
 + (instancetype)shared;
 
@@ -133,11 +133,11 @@ typedef VLMemResultItem VMemResultItem;
 
 @property (nonatomic, readonly) NSUInteger resultCount;
 
-- (nullable VLMemResultItem *)getResultAtIndex:(NSUInteger)index type:(VMemDataType)type;
+- (nullable VLLDMemResultItem *)getResultAtIndex:(NSUInteger)index type:(VMemDataType)type;
 - (void)removeResultAtIndex:(NSUInteger)index;
 - (void)clearResults;
 
-- (NSArray<VLMemTimelineItem *> *)timelineItems;
+- (NSArray<VLLDMemTimelineItem *> *)timelineItems;
 - (void)captureTimelineWithTitle:(NSString *)title
                            detail:(NSString *)detail
                          dataType:(VMemDataType)type;
@@ -152,7 +152,7 @@ typedef VLMemResultItem VMemResultItem;
                                 oldValue:(NSString *)oldValue
                                  oldData:(NSData *)oldData
                                 newValue:(NSString *)newValue;
-- (nullable VLMemWriteUndoItem *)lastManualWriteUndoForAddress:(uint64_t)address
+- (nullable VLLDMemWriteUndoItem *)lastManualWriteUndoForAddress:(uint64_t)address
                                                           type:(VMemDataType)type;
 - (BOOL)undoLastManualWriteForAddress:(uint64_t)address type:(VMemDataType)type;
 - (NSUInteger)performManualBatchWrites:(NSArray<NSDictionary *> *)writes;
@@ -185,7 +185,7 @@ typedef VLMemResultItem VMemResultItem;
 - (void)scanSignature:(NSString *)signature
            rangeStart:(uint64_t)start
              rangeEnd:(uint64_t)end
-           completion:(void (^)(NSArray<VLMemResultItem *> *results))completion;
+           completion:(void (^)(NSArray<VLLDMemResultItem *> *results))completion;
 
 #pragma mark - 快速模糊搜索
 
@@ -207,6 +207,6 @@ typedef VLMemResultItem VMemResultItem;
 @end
 
 // Backward compatibility
-typedef VLMemEngine VMemEngine;
+typedef VLLDMemEngine VMemEngine;
 
 NS_ASSUME_NONNULL_END

@@ -7,14 +7,14 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface VLMemorySearch : NSObject
+@interface VLLDMemorySearch : NSObject
 
 + (void)setupMemoryView:(UIScrollView *)container panel:(id)panel;
 
 @end
 
 // 内存搜索视图控制器 (单例，保持状态)
-@interface VLMemorySearchVC : UIViewController
+@interface VLLDMemorySearchVC : UIViewController
 
 + (instancetype)shared;
 + (void)showFromWindow:(UIWindow *)window;
@@ -27,7 +27,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // 兼容别名
-typedef VLMemorySearch VMemorySearch;
-typedef VLMemorySearchVC VMemorySearchVC;
+typedef VLLDMemorySearch VMemorySearch;
+typedef VLLDMemorySearchVC VMemorySearchVC;
 
 NS_ASSUME_NONNULL_END

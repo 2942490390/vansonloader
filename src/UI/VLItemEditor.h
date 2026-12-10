@@ -8,27 +8,27 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@protocol VLItemEditorDelegate <NSObject>
-- (void)editorDidSaveItem:(VLModItem *)item;
-- (void)editorDidDeleteItem:(VLModItem *)item;
+@protocol VLLDItemEditorDelegate <NSObject>
+- (void)editorDidSaveItem:(VLLDModItem *)item;
+- (void)editorDidDeleteItem:(VLLDModItem *)item;
 @end
 
 // Backward compatibility
-typedef NSObject<VLItemEditorDelegate> VItemEditorDelegate;
+typedef NSObject<VLLDItemEditorDelegate> VItemEditorDelegate;
 
-@interface VLItemEditor : NSObject
+@interface VLLDItemEditor : NSObject
 
-+ (void)showEditorForItem:(VLModItem *)item
++ (void)showEditorForItem:(VLLDModItem *)item
                fromWindow:(UIWindow *)window
-                 delegate:(id<VLItemEditorDelegate>)delegate;
-+ (void)showEditorForResult:(VLModItem *)item
+                 delegate:(id<VLLDItemEditorDelegate>)delegate;
++ (void)showEditorForResult:(VLLDModItem *)item
                     atIndex:(NSInteger)index
                  fromWindow:(UIWindow *)window
-                   delegate:(id<VLItemEditorDelegate>)delegate;
+                   delegate:(id<VLLDItemEditorDelegate>)delegate;
 
 @end
 
 // Backward compatibility
-typedef VLItemEditor VItemEditor;
+typedef VLLDItemEditor VItemEditor;
 
 NS_ASSUME_NONNULL_END

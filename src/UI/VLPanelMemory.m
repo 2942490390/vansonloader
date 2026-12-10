@@ -52,7 +52,7 @@ static void VLPanelCaptureTimeline(NSString *title, NSString *detail, VMemDataTy
                                          dataType:type];
 }
 
-@implementation VPanelImpl (Memory)
+@implementation VLLDPanelImpl (Memory)
 
 #pragma mark - Memory Page Setup (双栏)
 
@@ -928,7 +928,7 @@ static void VLPanelCaptureTimeline(NSString *title, NSString *detail, VMemDataTy
             lockBtn.hidden = YES; browseBtn.hidden = YES; watchBtn.hidden = YES;
         } else {
             CGFloat btnW = 36;
-            BOOL hasWatch = [VLDebugEngine isAvailable];
+            BOOL hasWatch = [VLLDDebugEngine isAvailable];
             CGFloat btnsW = hasWatch ? (btnW * 3 + 6) : (btnW * 2 + 3);
 
             addrLabel.frame = CGRectMake(8, 6, cw - btnsW - 16, 16);
@@ -1099,7 +1099,7 @@ static void VLPanelCaptureTimeline(NSString *title, NSString *detail, VMemDataTy
             if (self.memLockedItems[addrKey]) {
                 self.memLockedItems[addrKey] = @{@"value": writeValue, @"type": @(type)};
             }
-            for (VLPanelMemItem *mi in self.tbMemResults) {
+            for (VLLDPanelMemItem *mi in self.tbMemResults) {
                 if (mi.address == [addrKey unsignedLongLongValue]) {
                     mi.currentValue = writeValue;
                     if (mi.isLocked) mi.lockValue = writeValue;
@@ -1154,7 +1154,7 @@ static void VLPanelCaptureTimeline(NSString *title, NSString *detail, VMemDataTy
     if (self.memLockedItems[addrKey]) {
         [self.memLockedItems removeObjectForKey:addrKey];
         for (NSInteger i = (NSInteger)self.tbMemResults.count - 1; i >= 0; i--) {
-            VLPanelMemItem *mi = self.tbMemResults[i];
+            VLLDPanelMemItem *mi = self.tbMemResults[i];
             if (mi.address == address) { [self.tbMemResults removeObjectAtIndex:i]; break; }
         }
         showToast(VL(@"Msg_Unlocked"));
@@ -1169,11 +1169,11 @@ static void VLPanelCaptureTimeline(NSString *title, NSString *detail, VMemDataTy
         VMemDataType itemType = item ? item.type : g_currentType;
         self.memLockedItems[addrKey] = @{@"value": val, @"type": @(itemType)};
         BOOL exists = NO;
-        for (VLPanelMemItem *mi in self.tbMemResults) {
+        for (VLLDPanelMemItem *mi in self.tbMemResults) {
             if (mi.address == address) { mi.isLocked = YES; mi.lockValue = val; exists = YES; break; }
         }
         if (!exists) {
-            VLPanelMemItem *mi = [[VLPanelMemItem alloc] init];
+            VLLDPanelMemItem *mi = [[VLLDPanelMemItem alloc] init];
             mi.address = address; mi.dataType = itemType;
             mi.currentValue = val; mi.isLocked = YES; mi.lockValue = val;
             [self.tbMemResults addObject:mi];
@@ -1194,7 +1194,7 @@ static void VLPanelCaptureTimeline(NSString *title, NSString *detail, VMemDataTy
     NSNumber *addrNum = objc_getAssociatedObject(sender, "addr");
     if (!addrNum) return;
     uint64_t address = [addrNum unsignedLongLongValue];
-    [VLWatchOverlay addWatchForAddress:address];
+    [VLLDWatchOverlay addWatchForAddress:address];
     self.currentSubTab = VLToolboxSubWatch;
     self.watchSelectedSlot = -1;
     [self switchToTab:VLMainTabToolbox animated:YES];
@@ -1224,7 +1224,7 @@ static void VLPanelCaptureTimeline(NSString *title, NSString *detail, VMemDataTy
                 if (self.memLockedItems[@(item.address)]) {
                     self.memLockedItems[@(item.address)] = @{@"value": freshVal, @"type": @(item.type)};
                 }
-                for (VLPanelMemItem *mi in self.tbMemResults) {
+                for (VLLDPanelMemItem *mi in self.tbMemResults) {
                     if (mi.address == item.address) {
                         mi.currentValue = freshVal;
                         if (mi.isLocked) mi.lockValue = freshVal;

@@ -8,7 +8,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface VLPanel : NSObject
+@interface VLLDPanel : NSObject
 
 + (void)initializeIfNeeded;
 + (void)show;
@@ -20,6 +20,6 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // 兼容别名
-typedef VLPanel VPanel;
+typedef VLLDPanel VPanel;
 
 NS_ASSUME_NONNULL_END

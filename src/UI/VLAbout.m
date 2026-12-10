@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.3 - VLAbout 实现
+ * VansonLoader L2.3 - VLLDAbout 实现
  * 简化版: Logo + 版本 + TG链接
  * 完整模式: 包含VPanel所有工具功能（语言设置、配置管理、连点器、Dump等）
  */
@@ -19,7 +19,7 @@ static UIScrollView *g_aboutContainer = nil;
 UIWindow *GetSafeWindow(void);
 void showToast(NSString *msg);
 
-@implementation VLAbout
+@implementation VLLDAbout
 
 #pragma mark - Main Setup
 
@@ -41,7 +41,7 @@ void showToast(NSString *msg);
     // 完整模式：使用VLTools来填充（包含所有VPanel工具功能）
     // 传入container作为panel参数，用于配置导入等操作
     // ═══════════════════════════════════════════
-    [VLTools setupToolsView:container panel:(id)container];
+    [VLLDTools setupToolsView:container panel:(id)container];
     return;
   }
 
@@ -254,27 +254,27 @@ void showToast(NSString *msg);
 // 拒绝免责声明：退出所有窗口，隐藏悬浮按钮
 + (void)rejectDisclaimer {
   // 隐藏所有窗口
-  Class panelClass = NSClassFromString(@"VLPanel");
+  Class panelClass = NSClassFromString(@"VLLDPanel");
   if (panelClass && [panelClass respondsToSelector:@selector(hide)]) {
     [panelClass performSelector:@selector(hide)];
   }
   
-  Class memSearchClass = NSClassFromString(@"VLMemorySearchVC");
+  Class memSearchClass = NSClassFromString(@"VLLDMemorySearchVC");
   if (memSearchClass && [memSearchClass respondsToSelector:@selector(hide)]) {
     [memSearchClass performSelector:@selector(hide)];
   }
   
-  Class memResultsClass = NSClassFromString(@"VLMemResults");
+  Class memResultsClass = NSClassFromString(@"VLLDMemResults");
   if (memResultsClass && [memResultsClass respondsToSelector:@selector(hide)]) {
     [memResultsClass performSelector:@selector(hide)];
   }
   
-  Class toolboxClass = NSClassFromString(@"VLToolbox");
+  Class toolboxClass = NSClassFromString(@"VLLDToolbox");
   if (toolboxClass && [toolboxClass respondsToSelector:@selector(hide)]) {
     [toolboxClass performSelector:@selector(hide)];
   }
   
-  Class browserClass = NSClassFromString(@"VLMemoryBrowserVC");
+  Class browserClass = NSClassFromString(@"VLLDMemoryBrowserVC");
   if (browserClass && [browserClass respondsToSelector:@selector(hide)]) {
     [browserClass performSelector:@selector(hide)];
   }
@@ -306,7 +306,7 @@ void showToast(NSString *msg);
   UIImage *icon = IC(selectedKey);
   if (!icon) icon = IC(@"floating_button");
   if (!icon) {
-    // 备用：使用 VLFloatingButton 的图标
+    // 备用：使用 VLLDFloatingButton 的图标
     icon = [VFloatingButton iconImage];
   }
   

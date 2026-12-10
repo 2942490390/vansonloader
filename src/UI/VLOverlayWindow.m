@@ -1,17 +1,17 @@
 /**
- * VansonLoader L2.3 - VLOverlayWindow 实现
+ * VansonLoader L2.3 - VLLDOverlayWindow 实现
  * 高层级覆盖窗口，确保悬浮按钮和面板不被其他窗口遮挡
  */
 
 #import "VLOverlayWindow.h"
 #import <math.h>
 
-#pragma mark - VLOverlayViewController
+#pragma mark - VLLDOverlayViewController
 
-@interface VLOverlayViewController : UIViewController
+@interface VLLDOverlayViewController : UIViewController
 @end
 
-@implementation VLOverlayViewController
+@implementation VLLDOverlayViewController
 
 - (BOOL)shouldAutorotate {
     return YES;
@@ -38,9 +38,14 @@
 
 @end
 
-#pragma mark - VLOverlayWindow
+#pragma mark - VLLDOverlayWindow
 
-@implementation VLOverlayWindow
+@implementation VLLDOverlayWindow
+
+// 与其它注入插件（如 VansonHUDPro）共存时，把覆盖窗口层级抬到常规 alert 之上，
+// 避免被对方的 overlay 窗口压在下面；类名/协议名已用独立前缀隔离，不再发生注册覆盖。
+// UIWindowLevelAlert = 2000，这里取 3000，高于常规 alert 悬浮窗。
+static const CGFloat kVLOverlayWindowLevel = 3000.0;
 
 static UIWindowScene *VLActiveWindowScene(void) {
     if (@available(iOS 13.0, *)) {
@@ -74,17 +79,17 @@ static UIWindowScene *VLActiveWindowScene(void) {
 }
 
 + (instancetype)shared {
-    static VLOverlayWindow *window = nil;
+    static VLLDOverlayWindow *window = nil;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         if (@available(iOS 13.0, *)) {
             UIWindowScene *scene = VLActiveWindowScene();
             if (scene) {
-                window = [[VLOverlayWindow alloc] initWithWindowScene:scene];
+                window = [[VLLDOverlayWindow alloc] initWithWindowScene:scene];
             }
         }
         if (!window) {
-            window = [[VLOverlayWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+            window = [[VLLDOverlayWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
         }
         [window setup];
     });
@@ -167,15 +172,14 @@ static CGSize VLNaturalScreenSize(void) {
     [self attachActiveSceneIfNeeded];
 
     // 设置超高层级，确保在所有窗口之上
-    // UIWindowLevelAlert = 2000, 我们用 2100
-    self.windowLevel = UIWindowLevelAlert + 100;
+    self.windowLevel = kVLOverlayWindowLevel;
 
     // 透明背景，不阻挡下层
     self.backgroundColor = [UIColor clearColor];
 
     // 设置 rootViewController (iOS 13+ 必需)
     // 使用自定义 VC，不干扰应用的屏幕方向
-    VLOverlayViewController *vc = [[VLOverlayViewController alloc] init];
+    VLLDOverlayViewController *vc = [[VLLDOverlayViewController alloc] init];
     vc.view.backgroundColor = [UIColor clearColor];
     vc.view.userInteractionEnabled = YES;
     vc.view.frame = self.bounds;
@@ -199,7 +203,7 @@ static CGSize VLNaturalScreenSize(void) {
 
 - (void)windowDidBecomeVisible:(NSNotification *)notification {
     [self attachActiveSceneIfNeeded];
-    self.windowLevel = UIWindowLevelAlert + 100;
+    self.windowLevel = kVLOverlayWindowLevel;
     self.hidden = NO;
 }
 
@@ -211,10 +215,10 @@ static CGSize VLNaturalScreenSize(void) {
 }
 
 + (void)bringToFront {
-    VLOverlayWindow *overlay = [self shared];
+    VLLDOverlayWindow *overlay = [self shared];
     [overlay attachActiveSceneIfNeeded];
 
-    overlay.windowLevel = UIWindowLevelAlert + 100;
+    overlay.windowLevel = kVLOverlayWindowLevel;
     overlay.hidden = NO;
 }
 

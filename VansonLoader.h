@@ -36,10 +36,10 @@
 #import "src/UI/VLWatchOverlay.h"
 
 // 全局数据
-extern NSMutableArray<VLModItem *> *g_ptrItems;
-extern NSMutableArray<VLModItem *> *g_rvaItems;
-extern NSMutableArray<VLModItem *> *g_sigItems;
-extern NSMutableArray<VLScriptItem *> *g_scriptItems;
+extern NSMutableArray<VLLDModItem *> *g_ptrItems;
+extern NSMutableArray<VLLDModItem *> *g_rvaItems;
+extern NSMutableArray<VLLDModItem *> *g_sigItems;
+extern NSMutableArray<VLLDScriptItem *> *g_scriptItems;
 
 // 全局函数
 #ifdef __cplusplus

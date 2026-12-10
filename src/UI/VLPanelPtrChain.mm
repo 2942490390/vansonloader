@@ -45,7 +45,7 @@ static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripp
     return NO;
 }
 
-@implementation VPanelImpl (PtrChain)
+@implementation VLLDPanelImpl (PtrChain)
 
 #pragma mark - 安装
 
@@ -108,7 +108,7 @@ static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripp
 
     NSString *title = [NSString stringWithFormat:VL(@"PtrMenu_AddrFmt"), (unsigned long long)addr];
     __weak __typeof__(self) weakSelf = self;
-    [VLAddressActionSheet showForAddress:addr title:title valueText:valueText handler:^(VLAddressAction action) {
+    [VLLDAddressActionSheet showForAddress:addr title:title valueText:valueText handler:^(VLAddressAction action) {
         [weakSelf handlePtrAction:action address:addr item:item valueText:valueText];
     }];
 }
@@ -162,8 +162,8 @@ static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripp
         }
         case VLAddressActionOffsetCalc: {
             __weak __typeof__(self) weakSelf = self;
-            [VLOffsetCalculatorController presentForAddress:addr onResult:^(int64_t offset, uint64_t newAddress) {
-                [VLCalcResultController presentBase:addr offset:offset result:newAddress onGoto:^(uint64_t a) {
+            [VLLDOffsetCalculatorController presentForAddress:addr onResult:^(int64_t offset, uint64_t newAddress) {
+                [VLLDCalcResultController presentBase:addr offset:offset result:newAddress onGoto:^(uint64_t a) {
                     [weakSelf navigateBrowserToAddress:a];
                 }];
             }];
@@ -201,7 +201,7 @@ static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripp
             break;
         }
         case VLAddressActionBreakpoint: {
-            if (![VLDebugEngine isAvailable]) {
+            if (![VLLDDebugEngine isAvailable]) {
                 showToast(VL(@"PtrMenu_BpUnavailable"));
                 break;
             }
@@ -214,8 +214,8 @@ static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripp
 
             __weak __typeof__(self) weakSelf = self;
             uint64_t bpAddr = addr;
-            [VLBpTypeSheet showForAddress:addr onSelect:^(NSInteger type) {
-                VLDebugEngine *engine = [VLDebugEngine shared];
+            [VLLDBpTypeSheet showForAddress:addr onSelect:^(NSInteger type) {
+                VLLDDebugEngine *engine = [VLLDDebugEngine shared];
                 if (engine.activeCount >= engine.maxSlots) {
                     showToast(VL(@"Watch_Err_MaxSlots"));
                     return;
@@ -277,7 +277,7 @@ static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripp
         }
         [lines addObject:[NSString stringWithFormat:@"%@%@", VL(@"PtrMenu_Chain"), chain]];
     }
-    [VLTextSheetController presentTitle:VL(@"PtrMenu_OffsetCalc") lines:lines address:addr];
+    [VLLDTextSheetController presentTitle:VL(@"PtrMenu_OffsetCalc") lines:lines address:addr];
 }
 
 - (void)showSignatureForAddress:(uint64_t)addr {
@@ -300,7 +300,7 @@ static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripp
         @"",
         VL(@"PtrMenu_SigHint")
     ];
-    [VLTextSheetController presentTitle:VL(@"PtrMenu_SigCompare") lines:lines address:addr];
+    [VLLDTextSheetController presentTitle:VL(@"PtrMenu_SigCompare") lines:lines address:addr];
 }
 
 - (void)showMatrixForAddress:(uint64_t)addr {
@@ -317,11 +317,11 @@ static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripp
         [lines addObject:[NSString stringWithFormat:@"%9.4f  %9.4f  %9.4f  %9.4f",
                           f[r * 4 + 0], f[r * 4 + 1], f[r * 4 + 2], f[r * 4 + 3]]];
     }
-    [VLTextSheetController presentTitle:VL(@"PtrMenu_Matrix") lines:lines address:addr];
+    [VLLDTextSheetController presentTitle:VL(@"PtrMenu_Matrix") lines:lines address:addr];
 }
 
 - (void)showDisassemblyForAddress:(uint64_t)addr {
-    NSArray<NSDictionary *> *lines = [[VLDebugEngine shared] disassembleAt:addr countBefore:6 countAfter:16 moduleName:nil];
+    NSArray<NSDictionary *> *lines = [[VLLDDebugEngine shared] disassembleAt:addr countBefore:6 countAfter:16 moduleName:nil];
     if (lines.count == 0) {
         showToast(VL(@"PtrMenu_ReadFailed"));
         return;
@@ -335,14 +335,14 @@ static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripp
                          a == addr ? @"▶" : @" ",
                          hex, mnemonic]];
     }
-    [VLTextSheetController presentTitle:VL(@"PtrMenu_Disasm") lines:text address:addr];
+    [VLLDTextSheetController presentTitle:VL(@"PtrMenu_Disasm") lines:text address:addr];
 }
 
 #pragma mark - 配置弹窗
 
 - (void)presentPtrChainConfigForAddress:(uint64_t)addr {
     VLSetOverlayScale([self vlOverlayScale]);
-    VLPtrChainConfigController *vc = [[VLPtrChainConfigController alloc] initWithAddress:addr];
+    VLLDPtrChainConfigController *vc = [[VLLDPtrChainConfigController alloc] initWithAddress:addr];
 
     // 模块列表与引擎用同一套枚举（dyld 镜像表 + vm_region/proc_regionfilename），
     // 避免「引擎能当基址、界面却选不到」的错位。
@@ -370,7 +370,7 @@ static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripp
     vc.mainModuleName = mainName;
 
     __weak __typeof__(self) weakSelf = self;
-    vc.onConfirm = ^(VLPtrChainOptions *options) {
+    vc.onConfirm = ^(VLLDPtrChainOptions *options) {
         [weakSelf startPtrChainSearchFrom:addr options:options];
     };
     vc.onCancel = ^{
@@ -384,7 +384,7 @@ static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripp
 
 #pragma mark - 搜索执行
 
-- (void)startPtrChainSearchFrom:(uint64_t)addr options:(VLPtrChainOptions *)options {
+- (void)startPtrChainSearchFrom:(uint64_t)addr options:(VLLDPtrChainOptions *)options {
     if (self.ptrSearching) {
         showToast(VL(@"PtrSearch_Busy"));
         return;
@@ -427,14 +427,14 @@ static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripp
             vcore::PtrChainScanner *sc = (vcore::PtrChainScanner *)scanner;
             std::vector<vcore::PtrChainResult> results;
             CFTimeInterval *lastUIRef = &lastUI;
-            VPanelImpl *panelRef = weakSelf;
+            VLLDPanelImpl *panelRef = weakSelf;
             results = sc->scan(target, cfg, [sc, lastUIRef, panelRef](int level, int levels, double pct, size_t found, const char *stage) {
                 CFTimeInterval now = CFAbsoluteTimeGetCurrent();
                 if (now - *lastUIRef > 0.10 || pct >= 1.0) {
                     *lastUIRef = now;
                     int percent = (int)(pct * 100.0);
                     dispatch_async(dispatch_get_main_queue(), ^{
-                        VPanelImpl *panel = panelRef;
+                        VLLDPanelImpl *panel = panelRef;
                         if (!panel || !panel.ptrSearching) return;
                         panel.ptrHudLabel.text = [NSString stringWithFormat:VL(@"PtrSearch_Running"),
                                                   level, levels, percent];
@@ -445,7 +445,7 @@ static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripp
 
             BOOL wasCancelled = sc->cancelled();
             dispatch_async(dispatch_get_main_queue(), ^{
-                VPanelImpl *panel = weakSelf;
+                VLLDPanelImpl *panel = weakSelf;
                 if (!panel) { delete sc; return; }
                 // 过期轮次（用户已取消或重新发起）直接丢弃
                 if (gen != panel.ptrSearchGen) { delete sc; return; }
@@ -459,7 +459,7 @@ static BOOL VLResolveUserPointer(uint64_t raw, uint64_t *outPtr, BOOL *outStripp
 
 - (void)finishPtrChainSearchWithResults:(std::vector<vcore::PtrChainResult>)results
                                  target:(uint64_t)target
-                                options:(VLPtrChainOptions *)options
+                                options:(VLLDPtrChainOptions *)options
                               cancelled:(BOOL)cancelled {
     self.ptrSearching = NO;
     [self hidePtrHUD];

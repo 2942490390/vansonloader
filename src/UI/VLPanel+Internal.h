@@ -1,6 +1,6 @@
 /**
- * VansonLoader L2.7 - VLPanel Internal Header
- * VPanelImpl 的共享内部接口，供各 category 文件使用
+ * VansonLoader L2.7 - VLLDPanel Internal Header
+ * VLLDPanelImpl 的共享内部接口，供各 category 文件使用
  */
 
 #import <UIKit/UIKit.h>
@@ -71,7 +71,7 @@ typedef NS_ENUM(NSInteger, VLToolboxSubTab) {
 };
 
 // 面板内部内存结果项
-@interface VLPanelMemItem : NSObject
+@interface VLLDPanelMemItem : NSObject
 @property (nonatomic, assign) uint64_t address;
 @property (nonatomic, assign) VMemDataType dataType;
 @property (nonatomic, copy) NSString *currentValue;
@@ -80,10 +80,10 @@ typedef NS_ENUM(NSInteger, VLToolboxSubTab) {
 @end
 
 // 前向声明
-@class VPanelImpl;
+@class VLLDPanelImpl;
 
 // 常量
-extern VPanelImpl *g_panel;
+extern VLLDPanelImpl *g_panel;
 static const NSInteger kPageSize = 50;
 
 #define BROWSER_PAGE_COUNT 50
@@ -111,10 +111,10 @@ static inline UIColor *VLStrokeColor(void) {
 }
 
 
-#pragma mark - VPanelImpl
+#pragma mark - VLLDPanelImpl
 
-@interface VPanelImpl : UIView <UITableViewDelegate, UITableViewDataSource,
-              UIDocumentPickerDelegate, VLModCellDelegate, VLItemEditorDelegate,
+@interface VLLDPanelImpl : UIView <UITableViewDelegate, UITableViewDataSource,
+              UIDocumentPickerDelegate, VLLDModCellDelegate, VLLDItemEditorDelegate,
               UITextFieldDelegate, UIScrollViewDelegate>
 
 // 遮罩和面板
@@ -203,7 +203,7 @@ static inline UIColor *VLStrokeColor(void) {
 
 // ═══ Watch Inspector ═══
 @property (nonatomic, assign) NSInteger watchNavState;
-@property (nonatomic, strong) VLWatchHit *watchInspectHit;
+@property (nonatomic, strong) VLLDWatchHit *watchInspectHit;
 @property (nonatomic, strong) NSArray<NSDictionary *> *watchInspectLines;
 @property (nonatomic, strong) UITableView *watchInspectTable;
 @property (nonatomic, strong) UIView *watchInspectToolbar;
@@ -245,13 +245,13 @@ static inline UIColor *VLStrokeColor(void) {
 @property (nonatomic, strong) NSTimer *lockTimer;
 @property (nonatomic, strong) NSTimer *memLockTimer;
 
-// ═══ Tools & About (VLPanel.m 主实现) ═══
+// ═══ Tools & About (VLLDPanel.m 主实现) ═══
 - (void)setupToolsPage:(CGFloat)w;
 - (void)buildToolsContent:(CGFloat)w;
 - (void)setupAboutPage:(CGFloat)w;
 - (void)buildAboutContent:(CGFloat)w;
 
-// ═══ UI Helpers (VLPanel.m 主实现) ═══
+// ═══ UI Helpers (VLLDPanel.m 主实现) ═══
 - (void)styleSegment:(UISegmentedControl *)seg;
 - (void)styleSettingField:(UITextField *)field;
 - (UIView *)createBox:(NSString *)title x:(CGFloat)x y:(CGFloat)y w:(CGFloat)w;
@@ -264,7 +264,7 @@ static inline UIColor *VLStrokeColor(void) {
 
 #pragma mark - Nav Category
 
-@interface VPanelImpl (Nav)
+@interface VLLDPanelImpl (Nav)
 - (void)setupNavBar:(CGFloat)w;
 - (void)updateNavTabHighlight;
 - (void)updateSizeHighlight;
@@ -280,7 +280,7 @@ static inline UIColor *VLStrokeColor(void) {
 
 #pragma mark - Memory Category
 
-@interface VPanelImpl (Memory)
+@interface VLLDPanelImpl (Memory)
 - (void)setupMemoryPage:(CGFloat)w;
 - (void)rebuildMemToolbar;
 - (void)updateMemUIForMode;
@@ -301,7 +301,7 @@ static inline UIColor *VLStrokeColor(void) {
 
 #pragma mark - Toolbox Category
 
-@interface VPanelImpl (Toolbox)
+@interface VLLDPanelImpl (Toolbox)
 - (void)setupToolboxPage:(CGFloat)w;
 - (void)rebuildTbBottomButtons;
 - (void)updateSubTabHighlight;
@@ -312,7 +312,7 @@ static inline UIColor *VLStrokeColor(void) {
 - (void)layoutWatchFusion;
 - (void)layoutWatchFusionForInspector;
 - (void)rebuildWatchInspectToolbar;
-- (void)openCodeInspectorForHit:(VLWatchHit *)hit;
+- (void)openCodeInspectorForHit:(VLLDWatchHit *)hit;
 - (void)onWatchInspectSelectRow:(NSInteger)row;
 - (void)showBrowserFusionView;
 - (void)buildBrowserFusionView;
@@ -333,19 +333,19 @@ static inline UIColor *VLStrokeColor(void) {
 - (void)selectAllVisibleBrowserRows;
 - (void)toggleBrowserSelectionAtIndexPath:(NSIndexPath *)indexPath;
 - (UITableViewCell *)tbCellForIndex:(NSInteger)row;
-- (UITableViewCell *)tbMemCellForItem:(VLPanelMemItem *)item;
+- (UITableViewCell *)tbMemCellForItem:(VLLDPanelMemItem *)item;
 - (UITableViewCell *)tbScriptCellForItem:(VScriptItem *)script atIndex:(NSUInteger)idx;
 - (UITableViewCell *)watchFusionSlotCellForRow:(NSInteger)row;
 - (UITableViewCell *)watchFusionHitCellForRow:(NSInteger)row;
 - (UITableViewCell *)browserFusionCellForRow:(NSInteger)row;
 - (UITableViewCell *)watchInspectCellForRow:(NSInteger)row;
 - (void)showScriptActions:(VScriptItem *)script atIndex:(NSUInteger)idx;
-- (void)showTbMemItemActions:(VLPanelMemItem *)item atIndex:(NSUInteger)idx;
+- (void)showTbMemItemActions:(VLLDPanelMemItem *)item atIndex:(NSUInteger)idx;
 @end
 
 #pragma mark - PtrChain Category
 
-@interface VPanelImpl (PtrChain)
+@interface VLLDPanelImpl (PtrChain)
 - (void)setupPtrChainSupport;
 - (void)handlePtrLongPress:(UILongPressGestureRecognizer *)gesture;
 - (void)handleBrowserAddrLongPress:(UILongPressGestureRecognizer *)gesture;

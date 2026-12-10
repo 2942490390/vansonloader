@@ -7,7 +7,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface VLCrypto : NSObject
+@interface VLLDCrypto : NSObject
 
 /**
  * 获取 VM 2.4 魔数
@@ -46,6 +46,6 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // 兼容别名
-typedef VLCrypto VCrypto;
+typedef VLLDCrypto VCrypto;
 
 NS_ASSUME_NONNULL_END

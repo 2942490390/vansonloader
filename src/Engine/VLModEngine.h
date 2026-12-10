@@ -8,7 +8,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface VLModEngine : NSObject
+@interface VLLDModEngine : NSObject
 
 + (instancetype)shared;
 
@@ -111,6 +111,6 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // Backward compatibility
-typedef VLModEngine VModEngine;
+typedef VLLDModEngine VModEngine;
 
 NS_ASSUME_NONNULL_END

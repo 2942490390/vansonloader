@@ -1,5 +1,5 @@
 /**
- * VansonLoader L2.7 - VLPanel 统一面板 (协调器)
+ * VansonLoader L2.7 - VLLDPanel 统一面板 (协调器)
  * init/dealloc, setupPanel, Tools/About页面, TableView delegate分发,
  * VModCellDelegate, 通知, 定时器, UI helpers, 公共API
  *
@@ -14,7 +14,7 @@
 #import <stdlib.h>
 
 // ═══ 全局实例 & 常量 ═══
-VPanelImpl *g_panel = nil;
+VLLDPanelImpl *g_panel = nil;
 
 static uint64_t VLPanelParseUnsignedSetting(id text, uint64_t fallback) {
     NSString *str = nil;
@@ -54,13 +54,13 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
     return parsed;
 }
 
-// ═══ VLPanelMemItem 实现 ═══
-@implementation VLPanelMemItem
+// ═══ VLLDPanelMemItem 实现 ═══
+@implementation VLLDPanelMemItem
 @end
 
-#pragma mark - VPanelImpl 主实现
+#pragma mark - VLLDPanelImpl 主实现
 
-@implementation VPanelImpl
+@implementation VLLDPanelImpl
 
 #pragma mark - Init
 
@@ -447,7 +447,7 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
 }
 
 - (void)buildAboutContent:(CGFloat)w {
-    [VLAbout setupAboutView:_aboutScroll];
+    [VLLDAbout setupAboutView:_aboutScroll];
 }
 
 #pragma mark - TableView DataSource
@@ -470,11 +470,11 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
     }
     if (tableView.tag == 3010) {
         // Watch slots
-        return [VLDebugEngine isAvailable] ? (NSInteger)[VLDebugEngine shared].maxSlots : 0;
+        return [VLLDDebugEngine isAvailable] ? (NSInteger)[VLLDDebugEngine shared].maxSlots : 0;
     }
     if (tableView.tag == 3011) {
         // Watch hits
-        if (_watchSelectedSlot >= 0) return (NSInteger)[[VLDebugEngine shared] hitsForSlot:(uint32_t)_watchSelectedSlot].count;
+        if (_watchSelectedSlot >= 0) return (NSInteger)[[VLLDDebugEngine shared] hitsForSlot:(uint32_t)_watchSelectedSlot].count;
         return (NSInteger)_watchHits.count;
     }
     if (tableView.tag == 3020) {
@@ -623,11 +623,11 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
 
 #pragma mark - VModCellDelegate
 
-- (void)cellDidRequestEdit:(VLModItem *)item {
+- (void)cellDidRequestEdit:(VLLDModItem *)item {
     [VItemEditor showEditorForItem:item fromWindow:GetSafeWindow() delegate:self];
 }
 
-- (void)cellDidToggleLock:(VLModItem *)item isLocked:(BOOL)locked {
+- (void)cellDidToggleLock:(VLLDModItem *)item isLocked:(BOOL)locked {
     item.isLocked = locked;
     if (locked) {
         // 读取当前值作为锁定值
@@ -650,18 +650,18 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
     // 表现为「其它开关有动画、指针开关没有」。这里只保存状态，边框动画由 cell 自己完成。
 }
 
-- (void)cellDidToggleEnabled:(VLModItem *)item isEnabled:(BOOL)enabled {
+- (void)cellDidToggleEnabled:(VLLDModItem *)item isEnabled:(BOOL)enabled {
     item.isEnabled = enabled;
     [VModParser saveConfig];
 }
 
-- (void)cellDidToggleRVA:(VLModItem *)item {
+- (void)cellDidToggleRVA:(VLLDModItem *)item {
     [[VModEngine shared] toggleRVA:item];
     [VModParser saveConfig];
     [_tbTable reloadData];
 }
 
-- (void)cellDidChangeSlider:(VLModItem *)item value:(float)value {
+- (void)cellDidChangeSlider:(VLLDModItem *)item value:(float)value {
     NSString *val = [NSString stringWithFormat:@"%g", value];
     if (item.type == VModTypePointer) {
         [[VModEngine shared] writePointerValue:item value:val];
@@ -670,7 +670,7 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
     }
 }
 
-- (void)cellDidToggleSwitch:(VLModItem *)item isOn:(BOOL)isOn {
+- (void)cellDidToggleSwitch:(VLLDModItem *)item isOn:(BOOL)isOn {
     NSString *val = isOn ? (item.switchOnValue ?: @"1") : (item.switchOffValue ?: @"0");
     if (item.type == VModTypePointer) {
         [[VModEngine shared] writePointerValue:item value:val];
@@ -679,7 +679,7 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
     }
 }
 
-- (void)cellDidRequestMatch:(VLModItem *)item {
+- (void)cellDidRequestMatch:(VLLDModItem *)item {
     NSArray<NSNumber *> *results = [[VModEngine shared] searchSignature:item.signature inModule:item.moduleName];
     item.multiAddresses = results;
     [VModParser saveConfig];
@@ -687,7 +687,7 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
     showToast([NSString stringWithFormat:@"%@ %lu", VL(@"Mem_Found"), (unsigned long)results.count]);
 }
 
-- (void)cellDidClickResultValue:(VLModItem *)item atIndex:(NSInteger)index address:(uint64_t)addr currentValue:(NSString *)val {
+- (void)cellDidClickResultValue:(VLLDModItem *)item atIndex:(NSInteger)index address:(uint64_t)addr currentValue:(NSString *)val {
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:@"0x%llX", addr] message:nil preferredStyle:UIAlertControllerStyleAlert];
     [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) {
         tf.text = val; tf.keyboardType = UIKeyboardTypeDecimalPad;
@@ -704,30 +704,30 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
     [[GetSafeWindow() rootViewController] presentViewController:ac animated:YES completion:nil];
 }
 
-- (void)cellDidChangeModeSegment:(VLModItem *)item atIndex:(NSInteger)index mode:(VMUIMode)mode {
+- (void)cellDidChangeModeSegment:(VLLDModItem *)item atIndex:(NSInteger)index mode:(VMUIMode)mode {
     item.uiMode = mode;
     [VModParser saveConfig];
     [_tbTable reloadData];
 }
 
-- (void)cellDidChangeResultSlider:(VLModItem *)item atIndex:(NSInteger)index value:(NSString *)value {
+- (void)cellDidChangeResultSlider:(VLLDModItem *)item atIndex:(NSInteger)index value:(NSString *)value {
     [[VModEngine shared] writeSignatureValue:item value:value];
 }
 
-- (void)cellDidChangeResultSwitch:(VLModItem *)item atIndex:(NSInteger)index isOn:(BOOL)isOn {
+- (void)cellDidChangeResultSwitch:(VLLDModItem *)item atIndex:(NSInteger)index isOn:(BOOL)isOn {
     NSString *val = isOn ? (item.switchOnValue ?: @"1") : (item.switchOffValue ?: @"0");
     [[VModEngine shared] writeSignatureValue:item value:val];
 }
 
 #pragma mark - VItemEditorDelegate
 
-- (void)editorDidSaveItem:(VLModItem *)item {
+- (void)editorDidSaveItem:(VLLDModItem *)item {
     [VModParser saveConfig];
     [_tbTable reloadData];
     showToast(VL(@"Msg_Saved"));
 }
 
-- (void)editorDidDeleteItem:(VLModItem *)item {
+- (void)editorDidDeleteItem:(VLLDModItem *)item {
     NSMutableArray *ds = nil;
     switch (item.type) {
         case VModTypePointer: ds = g_ptrItems; break;
@@ -745,13 +745,13 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
 
 #pragma mark - Tools Page Actions
 
-- (void)clkSub { [VLTools clkSub]; }
-- (void)clkAdd { [VLTools clkAdd]; }
-- (void)clkPt  { [VLTools clkPt]; }
-- (void)clkUndo { [VLTools clkUndo]; }
+- (void)clkSub { [VLLDTools clkSub]; }
+- (void)clkAdd { [VLLDTools clkAdd]; }
+- (void)clkPt  { [VLLDTools clkPt]; }
+- (void)clkUndo { [VLLDTools clkUndo]; }
 
 - (void)clkToggle {
-    [VLTools clkToggle];
+    [VLLDTools clkToggle];
     UIButton *startBtn = [_toolsScroll viewWithTag:6001];
     if (startBtn) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -761,10 +761,10 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
     }
 }
 
-- (void)onDump { [VLDumpManager dumpUnityFiles]; }
+- (void)onDump { [VLLDDumpManager dumpUnityFiles]; }
 
 - (void)onTouchModeToggle:(UISwitch *)toggle {
-    [VLTools onTouchModeToggle:toggle];
+    [VLLDTools onTouchModeToggle:toggle];
 }
 
 - (void)onGroupModeChanged:(UISegmentedControl *)seg {
@@ -823,7 +823,7 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
 
 - (void)onOpenFileBrowser {
     UIWindow *w = GetSafeWindow();
-    if (w) [VLFileBrowserVC showFromWindow:w];
+    if (w) [VLLDFileBrowserVC showFromWindow:w];
 }
 
 - (void)openTelegram {
@@ -834,7 +834,7 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
 }
 
 - (void)onDisclaimerTap {
-    [VLAbout onDisclaimerTapped];
+    [VLLDAbout onDisclaimerTapped];
 }
 
 #pragma mark - Language Picker
@@ -877,7 +877,7 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
 #pragma mark - Icon Picker
 
 - (void)onLogoTap {
-    NSArray *icons = [VLIconManager allKeys];
+    NSArray *icons = [VLLDIconManager allKeys];
     if (icons.count == 0) return;
 
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:VL(@"About_Icon") message:nil preferredStyle:UIAlertControllerStyleActionSheet];
@@ -1023,11 +1023,11 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
     _memLockedItems[@(addr)] = @{@"value": val, @"type": @(type)};
 
     BOOL exists = NO;
-    for (VLPanelMemItem *mi in _tbMemResults) {
+    for (VLLDPanelMemItem *mi in _tbMemResults) {
         if (mi.address == addr) { mi.isLocked = YES; mi.lockValue = val; exists = YES; break; }
     }
     if (!exists) {
-        VLPanelMemItem *mi = [[VLPanelMemItem alloc] init];
+        VLLDPanelMemItem *mi = [[VLLDPanelMemItem alloc] init];
         mi.address = addr; mi.dataType = type;
         mi.currentValue = val; mi.isLocked = YES; mi.lockValue = val;
         [_tbMemResults addObject:mi];
@@ -1043,7 +1043,7 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
     [_memLockedItems removeObjectForKey:@(addr)];
 
     for (NSInteger i = (NSInteger)_tbMemResults.count - 1; i >= 0; i--) {
-        VLPanelMemItem *mi = _tbMemResults[i];
+        VLLDPanelMemItem *mi = _tbMemResults[i];
         if (mi.address == addr) { [_tbMemResults removeObjectAtIndex:i]; break; }
     }
     [_memResultsTable reloadData];
@@ -1051,7 +1051,7 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
 }
 
 - (void)onWatchHitReceived:(NSNotification *)note {
-    VLWatchHit *hit = note.userInfo[@"hit"];
+    VLLDWatchHit *hit = note.userInfo[@"hit"];
     if (hit) {
         [_watchHits addObject:hit];
         if (_currentTab == VLMainTabToolbox && _currentSubTab == VLToolboxSubWatch) {
@@ -1177,11 +1177,11 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
 
 @end
 
-#pragma mark - VLPanel 公共 API
+#pragma mark - VLLDPanel 公共 API
 
 #import "VLPanel.h"
 
-@implementation VLPanel
+@implementation VLLDPanel
 
 + (void)attachPanelToCurrentWindowIfNeeded {
     if (!g_panel) return;
@@ -1204,7 +1204,7 @@ static double VLPanelParseDoubleSetting(id text, double fallback) {
     UIWindow *w = GetSafeWindow();
     if (!w) return;
 
-    g_panel = [[VPanelImpl alloc] initWithFrame:w.bounds];
+    g_panel = [[VLLDPanelImpl alloc] initWithFrame:w.bounds];
     g_panel.hidden = YES;
     [w addSubview:g_panel];
 }
